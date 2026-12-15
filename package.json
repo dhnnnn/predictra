@@ -1,0 +1,23 @@
+{
+  "name": "predictra",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/shared",
+    "packages/sdk"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "contracts:build": "cargo build --manifest-path packages/contracts/Cargo.toml",
+    "contracts:test": "cargo test --manifest-path packages/contracts/Cargo.toml"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.0"
+  }
+}
