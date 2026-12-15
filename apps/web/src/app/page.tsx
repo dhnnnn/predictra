@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fetchMarkets } from "@/lib/api";
 import { MarketsClient } from "@/components/MarketsClient";
 import { Reveal } from "@/components/Reveal";
+import { StorySection } from "@/components/StorySection";
 
 export default async function HomePage() {
   const markets = await fetchMarkets();
@@ -40,6 +41,8 @@ export default async function HomePage() {
       </Reveal>
 
       <MarketsClient markets={markets} />
+
+      <StorySection />
     </div>
   );
 }
