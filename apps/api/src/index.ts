@@ -5,13 +5,15 @@ import { healthRoutes } from "./routes/health";
 import { marketRoutes } from "./routes/markets";
 import { oracleRoutes } from "./routes/oracles";
 import { portfolioRoutes } from "./routes/portfolio";
+import { txRoutes } from "./routes/tx";
 
 export const app = new Elysia()
   .use(cors())
   .use(healthRoutes)
   .use(marketRoutes)
   .use(oracleRoutes)
-  .use(portfolioRoutes);
+  .use(portfolioRoutes)
+  .use(txRoutes);
 
 if (import.meta.main) {
   app.listen(env.port);

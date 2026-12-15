@@ -1,0 +1,83 @@
+import { Elysia, t } from "elysia";
+import { sorobanClient } from "../services/soroban";
+import { getOracleConsensus } from "../services/oracle-aggregator";
+import { env } from "../config/env";
+
+export const txRoutes = new Elysia({ prefix: "/tx" })
+  .post(
+    "/build-buy",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const xdr = await sorobanClient.buildBuyPositionTx(body);
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        marketId: t.Number(),
+        isYes: t.Boolean(),
+        amount: t.Number(),
+      }),
+    }
+  )
+  .post(
+    "/build-resolve",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const consensus = getOracleConsensus(body.assetSymbol);
+      const prices = consensus.readings.map((r) => r.price);
+      const xdr = await sorobanClient.buildResolveTx({
+        sourceAddress: body.sourceAddress,
+        marketId: body.marketId,
+        prices,
+      });
+      return { xdr, consensus };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        marketId: t.Number(),
+        assetSymbol: t.String(),
+      }),
+    }
+  )
+  .post(
+    "/build-claim",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const xdr = await sorobanClient.buildClaimTx(body);
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        marketId: t.Number(),
+      }),
+    }
+  )
+  .post(
+    "/build-refund",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const xdr = await sorobanClient.buildRefundTx(body);
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        marketId: t.Number(),
+      }),
+    }
+  );

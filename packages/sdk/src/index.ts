@@ -1,10 +1,40 @@
-import { rpc as SorobanRpc } from "@stellar/stellar-sdk";
-import { STELLAR_CONFIG } from "@predictra/shared";
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc as SorobanRpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import {
+  STELLAR_CONFIG,
+  type MarketStatus,
+  type Position,
+} from "@predictra/shared";
+
+const READONLY_SOURCE =
+  "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 export interface PredictraClientConfig {
   rpcUrl?: string;
   networkPassphrase?: string;
   marketContractId: string;
+}
+
+export interface OnChainMarket {
+  id: number;
+  assetSymbol: string;
+  strikePrice: number;
+  endTime: number;
+  disputeDeadline: number;
+  totalYes: number;
+  totalNo: number;
+  status: MarketStatus;
+  outcome: boolean | null;
+  resolvedPrice: number | null;
 }
 
 export class PredictraClient {
@@ -21,6 +51,13 @@ export class PredictraClient {
     this.marketContractId = config.marketContractId;
   }
 
+  private get contract(): Contract {
+    if (!this.marketContractId) {
+      throw new Error("marketContractId is not configured");
+    }
+    return new Contract(this.marketContractId);
+  }
+
   async getHealth(): Promise<{ status: string; latestLedger: number }> {
     const [health, ledger] = await Promise.all([
       this.server.getHealth(),
@@ -30,5 +67,198 @@ export class PredictraClient {
       status: health.status,
       latestLedger: ledger.sequence,
     };
+  }
+
+  private async simulateRead<T>(
+    method: string,
+    args: xdr.ScVal[]
+  ): Promise<T | null> {
+    const account = new Account(READONLY_SOURCE, "0");
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(this.contract.call(method, ...args))
+      .setTimeout(30)
+      .build();
+
+    const sim = await this.server.simulateTransaction(tx);
+    if (!SorobanRpc.Api.isSimulationSuccess(sim) || !sim.result?.retval) {
+      return null;
+    }
+    return scValToNative(sim.result.retval) as T;
+  }
+
+  private async prepareWriteTx(
+    sourceAddress: string,
+    method: string,
+    args: xdr.ScVal[]
+  ): Promise<string> {
+    const account = await this.server.getAccount(sourceAddress);
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(this.contract.call(method, ...args))
+      .setTimeout(60)
+      .build();
+
+    const prepared = await this.server.prepareTransaction(tx);
+    return prepared.toXDR();
+  }
+
+  async getMarketCount(): Promise<number> {
+    const raw = await this.simulateRead<bigint | number>(
+      "get_market_count",
+      []
+    );
+    return raw !== null ? Number(raw) : 0;
+  }
+
+  async getMarket(marketId: number): Promise<OnChainMarket | null> {
+    const raw = await this.simulateRead<Record<string, unknown>>(
+      "get_market_view",
+      [nativeToScVal(marketId, { type: "u64" })]
+    );
+    if (!raw) return null;
+
+    const statusRaw = Array.isArray(raw.status)
+      ? String(raw.status[0])
+      : String(raw.status);
+
+    return {
+      id: Number(raw.id),
+      assetSymbol: String(raw.asset_symbol),
+      strikePrice: Number(raw.strike_price) / STELLAR_CONFIG.priceScale,
+      endTime: Number(raw.end_time),
+      disputeDeadline: Number(raw.dispute_deadline),
+      totalYes: Number(raw.total_yes) / STELLAR_CONFIG.priceScale,
+      totalNo: Number(raw.total_no) / STELLAR_CONFIG.priceScale,
+      status: statusRaw as MarketStatus,
+      outcome:
+        raw.outcome === null || raw.outcome === undefined
+          ? null
+          : Boolean(raw.outcome),
+      resolvedPrice:
+        raw.resolved_price === null || raw.resolved_price === undefined
+          ? null
+          : Number(raw.resolved_price) / STELLAR_CONFIG.priceScale,
+    };
+  }
+
+  async getPosition(
+    marketId: number,
+    userAddress: string
+  ): Promise<Position | null> {
+    const raw = await this.simulateRead<Record<string, unknown>>(
+      "get_position_view",
+      [
+        nativeToScVal(marketId, { type: "u64" }),
+        Address.fromString(userAddress).toScVal(),
+      ]
+    );
+    if (!raw) return null;
+
+    return {
+      marketId,
+      address: userAddress,
+      yesAmount: Number(raw.yes_amount) / STELLAR_CONFIG.priceScale,
+      noAmount: Number(raw.no_amount) / STELLAR_CONFIG.priceScale,
+      claimed: Boolean(raw.claimed),
+    };
+  }
+
+  async buildCreateMarketTx(params: {
+    sourceAddress: string;
+    assetSymbol: string;
+    strikePrice: number;
+    endTime: number;
+  }): Promise<string> {
+    const scaledStrike = BigInt(
+      Math.round(params.strikePrice * STELLAR_CONFIG.priceScale)
+    );
+    return this.prepareWriteTx(params.sourceAddress, "create_market", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.assetSymbol, { type: "symbol" }),
+      nativeToScVal(scaledStrike, { type: "i128" }),
+      nativeToScVal(params.endTime, { type: "u64" }),
+    ]);
+  }
+
+  async buildBuyPositionTx(params: {
+    sourceAddress: string;
+    marketId: number;
+    isYes: boolean;
+    amount: number;
+  }): Promise<string> {
+    const scaledAmount = BigInt(
+      Math.round(params.amount * STELLAR_CONFIG.priceScale)
+    );
+    return this.prepareWriteTx(params.sourceAddress, "buy_position", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.marketId, { type: "u64" }),
+      nativeToScVal(params.isYes, { type: "bool" }),
+      nativeToScVal(scaledAmount, { type: "i128" }),
+    ]);
+  }
+
+  async buildResolveTx(params: {
+    sourceAddress: string;
+    marketId: number;
+    prices: number[];
+  }): Promise<string> {
+    const scaledPrices = params.prices.map((p) =>
+      nativeToScVal(BigInt(Math.round(p * STELLAR_CONFIG.priceScale)), {
+        type: "i128",
+      })
+    );
+    return this.prepareWriteTx(params.sourceAddress, "resolve", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.marketId, { type: "u64" }),
+      xdr.ScVal.scvVec(scaledPrices),
+    ]);
+  }
+
+  async buildClaimTx(params: {
+    sourceAddress: string;
+    marketId: number;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "claim", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.marketId, { type: "u64" }),
+    ]);
+  }
+
+  async buildRefundTx(params: {
+    sourceAddress: string;
+    marketId: number;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "refund", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.marketId, { type: "u64" }),
+    ]);
+  }
+
+  async submitTransaction(
+    signedXdr: string
+  ): Promise<{ hash: string; status: string }> {
+    const tx = TransactionBuilder.fromXDR(signedXdr, this.networkPassphrase);
+    const sent = await this.server.sendTransaction(tx);
+
+    if (sent.status === "ERROR") {
+      throw new Error("Transaction submission failed");
+    }
+
+    let attempts = 0;
+    while (attempts < 20) {
+      const res = await this.server.getTransaction(sent.hash);
+      if (res.status !== SorobanRpc.Api.GetTransactionStatus.NOT_FOUND) {
+        return { hash: sent.hash, status: res.status };
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+      attempts++;
+    }
+
+    return { hash: sent.hash, status: "PENDING" };
   }
 }
