@@ -1,14 +1,45 @@
-import { STELLAR_CONFIG } from "@predictra/shared";
+import Link from "next/link";
+import { fetchMarkets } from "@/lib/api";
+import { MarketsClient } from "@/components/MarketsClient";
+import { Reveal } from "@/components/Reveal";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const markets = await fetchMarkets();
+
   return (
-    <main>
-      <h1>Predictra</h1>
-      <p>
-        Hedge real-world risk with prediction markets on Stellar — settled by
-        the median, not by manipulation.
-      </p>
-      <p>Network: {STELLAR_CONFIG.networkPassphrase}</p>
-    </main>
+    <div style={{ display: "flex", flexDirection: "column", gap: "2.25rem" }}>
+      <Reveal>
+        <section>
+          <p className="eyebrow">Stellar Testnet · Protocol 30 &ldquo;Bell&rdquo;</p>
+          <h1 className="h1">
+            Hedge real-world risk.
+            <br />
+            Settled by the median.
+          </h1>
+          <p className="lead">
+            Binary prediction markets for crypto, FX, and commodities on Stellar.
+            Every resolution aggregates Reflector, RedStone, and Chainlink, and
+            trips an automated circuit breaker if oracles disagree.
+          </p>
+          <div
+            style={{
+              display: "flex",
+              gap: "0.75rem",
+              marginTop: "1.35rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <Link href="/markets/1" className="btn btn-primary">
+              Open XLM Demo Market →
+            </Link>
+            <Link href="/proof" className="btn">
+              Inspect On-Chain Proof
+            </Link>
+          </div>
+        </section>
+      </Reveal>
+
+      <MarketsClient markets={markets} />
+    </div>
   );
 }
