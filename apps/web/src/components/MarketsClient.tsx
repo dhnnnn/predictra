@@ -1,0 +1,110 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { MarketCategory } from "@predictra/shared";
+import type { MarketWithProbability } from "@/lib/api";
+import { MarketCard } from "@/components/MarketCard";
+import { Reveal } from "@/components/Reveal";
+
+const CATEGORIES: Array<"All" | MarketCategory> = [
+  "All",
+  "Crypto",
+  "FX",
+  "Commodity",
+];
+
+export function MarketsClient({
+  markets,
+}: {
+  markets: MarketWithProbability[];
+}) {
+  const [category, setCategory] = useState<"All" | MarketCategory>("All");
+
+  const filtered = useMemo(() => {
+    if (category === "All") return markets;
+    return markets.filter((m) => m.category === category);
+  }, [markets, category]);
+
+  const totalTvl = useMemo(
+    () => markets.reduce((acc, m) => acc + m.probability.totalPool, 0),
+    [markets]
+  );
+
+  const disputedCount = useMemo(
+    () => markets.filter((m) => m.status === "Disputed").length,
+    [markets]
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
+      <Reveal delay={40}>
+        <section className="grid-4" aria-label="Protocol overview">
+          <div className="card">
+            <div className="kpi-label">Active Markets</div>
+            <div className="kpi-value">{markets.length}</div>
+            <div className="kpi-sub">Parimutuel binary pools</div>
+          </div>
+          <div className="card">
+            <div className="kpi-label">Total Pool TVL</div>
+            <div className="kpi-value">${totalTvl.toLocaleString()}</div>
+            <div className="kpi-sub">Testnet USDC settled</div>
+          </div>
+          <div className="card">
+            <div className="kpi-label">Oracles Online</div>
+            <div className="kpi-value">3 / 3</div>
+            <div className="kpi-sub">Reflector · RedStone · Chainlink</div>
+          </div>
+          <div className="card">
+            <div className="kpi-label">Circuit Breakers</div>
+            <div className="kpi-value">{disputedCount}</div>
+            <div className="kpi-sub">Max spread tolerance: 500 bps</div>
+          </div>
+        </section>
+      </Reveal>
+
+      <Reveal delay={80}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "1rem",
+          }}
+        >
+          <div>
+            <h2 className="h2" style={{ marginBottom: "0.15rem" }}>
+              Hedging Markets
+            </h2>
+            <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+              Pick a market to inspect live multi-oracle feeds and trade YES / NO.
+            </p>
+          </div>
+
+          <div className="seg" role="tablist" aria-label="Filter by category">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={category === cat}
+                className={`seg-btn ${category === cat ? "active" : ""}`}
+                onClick={() => setCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Reveal>
+
+      <section className="grid-2" aria-label="Market list">
+        {filtered.map((market, i) => (
+          <Reveal key={market.id} delay={i * 60}>
+            <MarketCard market={market} />
+          </Reveal>
+        ))}
+      </section>
+    </div>
+  );
+}
