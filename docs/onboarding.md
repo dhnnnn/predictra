@@ -3,139 +3,139 @@
 > Hedge real-world risk with prediction markets on Stellar — settled by the median, not by manipulation.
 
 **Hackathon:** Stellar Hacks: Full Orbit (DoraHacks)
-**Deadline:** 30 Desember 2026 pukul 03.00 WIB (countdown DoraHacks; teks rules menulis 29 Desember)
-**Target submit internal:** 28 Desember 2026
-**Status:** Nama dan ide dikunci 15 Desember 2026
+**Deadline:** December 30, 2026 at 03:00 WIB (DoraHacks countdown; rules text states December 29)
+**Internal Submission Target:** December 28, 2026
+**Status:** Name and concept locked on December 15, 2026
 
 ---
 
-## 1. Apa itu Predictra?
+## 1. What is Predictra?
 
-Predictra adalah prediction market global untuk **hedging risiko nyata**, dibangun di Stellar. Bukan pasar taruhan olahraga atau politik, melainkan pasar binary YES/NO untuk risiko yang dihadapi bisnis dan individu di semua negara: harga aset, kurs mata uang, dan harga komoditas.
+Predictra is a global prediction market for **hedging real-world risk**, built on Stellar. Rather than sports or political betting, it provides binary YES/NO markets for financial risks faced by businesses and individuals worldwide: asset prices, FX rates, and commodity prices.
 
-Pembeda utamanya adalah resolusi **multi-oracle dengan circuit breaker**. Pasar tidak diselesaikan berdasarkan satu sumber harga, melainkan nilai median dari beberapa oracle. Jika oracle tidak sepakat melewati ambang toleransi, resolusi ditunda sampai ada konsensus, atau taruhan dikembalikan. Dengan begitu, satu harga yang salah atau dimanipulasi tidak bisa menghancurkan pasar.
+Its core differentiator is **multi-oracle resolution with a circuit breaker**. Markets do not settle on a single price feed; instead, they compute the median across multiple oracles. If the oracles disagree beyond a tolerance threshold, resolution is paused until consensus is restored, or stakes are refunded. This prevents a single faulty or manipulated price feed from breaking the market.
 
-## 2. Masalah
+## 2. The Problem
 
-- Prediction market sedang meledak secara global. Volume November 2026 sekitar US$147,7 miliar, didominasi Kalshi dan Polymarket. Namun Stellar belum memiliki pasar seperti ini.
-- Pasar yang ada berfokus pada olahraga dan politik, bukan alat hedging untuk bisnis.
-- Resolusi pasar adalah titik terlemahnya: satu oracle yang salah, terlambat, atau dimanipulasi dapat menentukan hasil dan merugikan semua peserta. Penyelenggara hackathon sendiri memperingatkan bahwa bagian tersulit prediction market adalah pasar yang tidak hancur pada harga buruk pertama.
-- Bisnis kecil, freelancer, dan individu yang terpapar kurs serta harga komoditas tidak punya alat hedging yang sederhana dan terjangkau.
+- Prediction markets are surging globally (~$147.7B in November 2026 volume, led by Kalshi and Polymarket), yet Stellar has no native prediction market.
+- Existing markets focus on sports and politics rather than practical hedging tools for businesses.
+- Market resolution is the weakest point: one faulty, delayed, or manipulated oracle can dictate outcomes and harm all participants. The hackathon organizers themselves warn that the hardest part of a prediction market is surviving the first bad price.
+- Small businesses, freelancers, and individuals exposed to FX and commodity prices lack simple, affordable hedging instruments.
 
-## 3. Solusi
+## 3. The Solution
 
-Predictra menggabungkan tiga hal:
+Predictra combines three components:
 
-1. **Pasar hedging binary** — pertanyaan YES/NO yang objektif, misalnya "XLM di atas $0,15 pada 28 Desember 2026?" atau "EUR/USD di atas 1,10 akhir bulan ini?"
-2. **Resolusi multi-oracle** — harga dibaca dari Reflector, RedStone, dan Chainlink, lalu diambil mediannya.
-3. **Circuit breaker** — jika selisih antar-oracle melewati ambang, resolusi ditunda. Jika konsensus tidak tercapai sampai batas waktu sengketa, semua taruhan di-refund.
+1. **Binary hedging markets** — objective YES/NO questions, e.g., *"XLM above $0.15 on December 28, 2026?"* or *"EUR/USD above 1.10 at end of month?"*
+2. **Multi-oracle resolution** — reads prices from Reflector, RedStone, and Chainlink, then takes the median.
+3. **Circuit breaker** — if the spread between oracles exceeds the threshold, resolution is paused. If consensus is not reached before the dispute deadline, all stakes are refunded.
 
-Settlement memakai stablecoin di Stellar testnet, dengan opsi EURC/USDT0 sebagai diferensiasi tambahan bila waktu memungkinkan.
+Settlement uses stablecoins on Stellar Testnet, with EURC/USDT0 as optional differentiators if time permits.
 
-## 4. Kenapa masuk tema Stellar Hacks: Full Orbit?
+## 4. Why It Fits Stellar Hacks: Full Orbit
 
-Tema hackathon adalah retrospeksi teknologi Stellar sepanjang 2026, tanpa tema wajib dan tanpa teknologi wajib. Predictra selaras karena:
+The hackathon theme is a retrospective of Stellar technology throughout 2026, with no mandatory track or tech stack. Predictra aligns directly:
 
-- Prediction market disebut eksplisit di tab Ideas resmi, kategori Wild: "a market Stellar doesn't have yet".
-- Multi-oracle adalah ide resmi "price guard" di kategori Mild, memakai oracle baru 2026: Reflector, RedStone, Chainlink.
-- Settlement stablecoin memakai stablecoin yang berkembang di Stellar pada 2026.
-- Smart contract dibangun dengan Soroban di Protocol 30 "Bell".
-- Login passkey dan sponsored fees (ide resmi "no seed phrase, no fees") adalah peningkatan opsional bila pipeline utama sudah jalan.
+- Prediction markets are explicitly listed on the official Ideas tab under **Wild**: *"a market Stellar doesn't have yet"*.
+- Multi-oracle resolution matches the official **Mild** idea *"price guard"*, leveraging 2026 oracle integrations: Reflector, RedStone, and Chainlink.
+- Stablecoin settlement leverages stablecoins growing on Stellar in 2026.
+- Smart contracts are built with Soroban on Protocol 30 "Bell".
+- Passkey login and sponsored fees (official idea *"no seed phrase, no fees"*) are optional enhancements once the core pipeline is working.
 
-## 5. Target pengguna
+## 5. Target Users
 
-- SME dan freelancer global yang terpapar kurs, misalnya dibayar USD tetapi biaya dalam mata uang lokal.
-- Trader dan holder kripto yang ingin hedge jangka pendek tanpa leverage.
-- Bisnis yang terpapar harga komoditas dan cuaca (pasar lanjutan di roadmap).
+- Global SMEs and freelancers exposed to FX risk (e.g., paid in USD while operating costs are in local currency).
+- Crypto traders and holders seeking short-term, non-leveraged hedging.
+- Businesses exposed to commodity and weather risks (future roadmap markets).
 
-## 6. Cara kerja
+## 6. How It Works
 
-1. Pengguna membuka daftar pasar dan memilih pasar, misalnya "BTC di atas $100.000 akhir minggu ini?"
-2. Pengguna membeli posisi YES atau NO dengan stablecoin testnet.
-3. Mekanisme pool parimutuel sederhana: taruhan YES dan NO masuk ke pool yang sama. Probabilitas tersirat adalah porsi pool tiap sisi dan ditampilkan sebagai persentase. Pemenang berbagi pool sebanding dengan taruhannya.
-4. Saat pasar berakhir, kontrak membaca harga dari 2–3 oracle dan mengambil nilai median.
-5. Circuit breaker memeriksa kesepakatan oracle:
-   - Sepakat: pasar ter-resolve berdasarkan median.
-   - Tidak sepakat melewati ambang: resolusi ditunda, status pasar menjadi paused/disputed.
-   - Tidak ada konsensus sampai batas sengketa: taruhan di-refund.
-6. Pemenang mengklaim payout dari kontrak. Semua transaksi tercatat on-chain dan dapat diverifikasi lewat contract ID dan transaction hash.
+1. A user browses the market list and selects a market, e.g., *"BTC above $100,000 this week?"*
+2. The user buys a YES or NO position using Testnet stablecoins.
+3. Simple parimutuel pool mechanism: YES and NO stakes go into a shared pool. Implied probability is each side's share of the pool, displayed as a percentage. Winners share the pool proportionally to their stake.
+4. When the market ends, the contract reads prices from 2–3 oracles and computes the median.
+5. The circuit breaker checks oracle agreement:
+   - Consensus: the market resolves based on the median.
+   - Deviation exceeds threshold: resolution is paused and the market enters `Disputed` status.
+   - No consensus by `dispute_deadline`: all stakes are refunded.
+6. Winners claim their payout from the contract. Every transaction is recorded on-chain and verifiable via Contract ID and transaction hash.
 
-## 7. Scope MVP
+## 7. MVP Scope
 
-### Wajib
-- Buat pasar harga/kurs (seed pasar untuk demo).
-- Beli posisi YES/NO dan lihat probabilitas serta posisi sendiri.
-- Resolusi median multi-oracle.
-- Circuit breaker dan refund saat sengketa.
-- Klaim kemenangan.
-- UI: daftar pasar, detail pasar, panel oracle, portofolio/riwayat transaksi.
-- README jelas, instruksi run satu perintah, contract ID dan tx hash contoh.
+### Must-Have
+- Create price/FX markets (seeded demo markets).
+- Buy YES/NO positions and view implied probabilities and user positions.
+- Multi-oracle median resolution.
+- Circuit breaker and refund on unresolved disputes.
+- Claim winnings.
+- UI: market list, market detail, oracle panel, portfolio/transaction history.
+- Clear `README.md`, one-command run instructions, sample Contract ID and tx hash.
 
-### Dipotong
-- Order book dan AMM kompleks.
-- Pasar olahraga dan politik.
-- Pasar cuaca dan logistik (roadmap).
-- Mainnet.
-- Fitur sosial/komentar.
-- Aplikasi mobile native.
+### Cut from MVP
+- Complex order books and AMMs.
+- Sports and political markets.
+- Weather and logistics markets (roadmap).
+- Mainnet deployment.
+- Social/comment features.
+- Native mobile apps.
 
-## 8. Arsitektur
+## 8. Architecture
 
-- **Smart contract:** Soroban (Rust), Soroban Rust SDK 30.0.0, Protocol 30.
-- **Jaringan:** Stellar testnet.
-- **Oracle:** Reflector, RedStone, Chainlink. Jika oracle testnet terbatas, gunakan mode mock oracle yang dinyatakan jujur di README, dengan jalur oracle asli bila tersedia.
-- **Settlement:** stablecoin testnet (USDC; EURC/USDT0 opsional).
-- **Frontend:** web app dengan daftar pasar, detail pasar, panel oracle, dan portofolio.
-- **Tooling:** Stellar CLI 30.0.1, Scaffold Stellar, JavaScript SDK 17.4.0.
+- **Smart Contract:** Soroban (Rust), Soroban Rust SDK 30.0.0, Protocol 30.
+- **Network:** Stellar Testnet.
+- **Oracles:** Reflector, RedStone, Chainlink. Where testnet oracle feeds are limited, use a mock oracle mode documented honestly in `README.md`, with live oracle adapters where available.
+- **Settlement:** Testnet stablecoin (USDC; EURC/USDT0 optional).
+- **Frontend:** Web app with market list, market detail, oracle panel, and portfolio.
+- **Tooling:** Stellar CLI 30.0.1, Scaffold Stellar, `@stellar/stellar-sdk`.
 
-Fungsi kontrak inti:
-- `create_market` — membuat pasar dengan aset, strike price, dan waktu berakhir.
-- `buy_position` — membeli posisi YES/NO.
-- `resolve` — membaca oracle, menghitung median, memeriksa circuit breaker.
-- `claim` — pemenang mengklaim payout.
-- `refund` — pengembalian taruhan bila sengketa tidak mencapai konsensus.
+Core contract functions:
+- `create_market` — creates a market with asset symbol, strike price, and end time.
+- `buy_position` — buys a YES or NO position.
+- `resolve` — evaluates oracle readings, computes median, checks circuit breaker.
+- `claim` — winner claims payout.
+- `refund` — returns stakes if a dispute fails to reach consensus.
 
-## 9. Demo 60 detik untuk juri
+## 9. 60-Second Judge Demo
 
-1. Buka pasar "XLM di atas $0,15?" — probabilitas YES 62%.
-2. Beli YES 10 USDC testnet. Probabilitas bergerak dan posisi tercatat.
-3. Tunjukkan panel oracle: harga dari Reflector, RedStone, Chainlink, dan mediannya.
-4. Simulasikan satu oracle menyimpang jauh. Circuit breaker aktif dan resolusi ditunda. Ini momen pembeda.
-5. Oracle kembali sepakat. Resolusi berjalan, klaim payout, tampilkan tx hash di explorer.
+1. Open market *"XLM above $0.15?"* — YES probability at 62%.
+2. Buy YES with 10 Testnet USDC. Probability updates and position is recorded.
+3. Show the Oracle Guard Panel: prices from Reflector, RedStone, Chainlink, and their median.
+4. Simulate one oracle deviating sharply. The circuit breaker trips and resolution is paused. This is the key differentiator.
+5. Oracles return to consensus. Resolution succeeds, payout is claimed, and the transaction hash is shown on the explorer.
 
-## 10. Rencana build
+## 10. Build Plan
 
-- **15–16 Des:** Setup repo dan Scaffold Stellar. Deploy kontrak hello-world ke testnet dan buktikan pipeline jalan.
-- **17–20 Des:** Kontrak inti: pool parimutuel, resolusi median oracle, circuit breaker, klaim/refund. Tes di testnet.
-- **21–24 Des:** Frontend dan alur demo end-to-end. Freeze fitur 24 Des.
-- **25–26 Des:** Polish UI, README, AGENTS.md, uji clone bersih.
-- **27 Des:** Video demo dan teks submission DoraHacks.
-- **28 Des:** Submit. Sisa waktu hanya untuk perbaikan darurat.
-- **30 Des 03.00 WIB:** Deadline resmi.
+- **Dec 15–16:** Repo setup and monorepo scaffold. Verify contract tests and deploy skeleton to Testnet.
+- **Dec 17–20:** Core contracts: parimutuel pool, oracle median resolution, circuit breaker, claim/refund. Test on Testnet.
+- **Dec 21–24:** Frontend, API, and end-to-end demo flow. Feature freeze on Dec 24.
+- **Dec 25–26:** Polish UI, `README.md`, `AGENTS.md`, clean clone test.
+- **Dec 27:** Record demo video and draft DoraHacks submission text.
+- **Dec 28:** Submit. Remaining time reserved strictly for emergency fixes.
+- **Dec 30 03:00 WIB:** Official deadline.
 
-Aturan main: jika pada 20 Des kontrak inti belum jalan di testnet, potong scope, jangan tambah fitur. Juri akan clone, build, dan menjalankan submission sendiri; klaim yang tidak terverifikasi dianggap tidak dikerjakan.
+Rule of thumb: if core contracts are not running on Testnet by Dec 20, cut scope rather than adding features. Judges will clone, build, and run the submission themselves; unverified claims are treated as unfinished.
 
-## 11. Risiko dan mitigasi
+## 11. Risks & Mitigations
 
-- **Terlihat klon Polymarket** — framing hedging risiko nyata dan multi-oracle guard sebagai fitur utama, bukan tempelan.
-- **Likuiditas dingin** — pool parimutuel tidak membutuhkan market maker; seed pasar demo dengan posisi awal.
-- **Oracle testnet terbatas** — mode mock oracle dinyatakan jujur di README.
-- **Kesan gambling/regulasi** — hanya pasar harga/kurs objektif, testnet, bahasa hedging dan proteksi risiko, tanpa olahraga/politik.
-- **Scope melebar** — freeze fitur 24 Des dan target submit 28 Des.
+- **Looking like a Polymarket clone** — frame real-world risk hedging and the multi-oracle price guard as primary features, not add-ons.
+- **Cold liquidity** — parimutuel pools require no market makers; seed demo markets with initial positions.
+- **Limited testnet oracles** — document mock/hybrid oracle mode honestly in `README.md`.
+- **Gambling/regulatory perception** — strictly objective price/FX markets, testnet only, hedging and risk-protection framing, no sports or politics.
+- **Scope creep** — feature freeze on Dec 24 and target submission on Dec 28.
 
-## 12. Rubrik juri
+## 12. Judging Rubric
 
 Working product 30 · Innovation 25 · Market fit 25 · Code quality 20.
 
-Kekuatan Predictra: market fit tinggi karena prediction market adalah tren terbesar di AS, negara asal Stellar, dan produknya global. Inovasi ada pada resolusi anti-manipulasi. Working product realistis di testnet dalam 14 hari.
+Predictra's edge: strong market fit (prediction markets are a major trend in the US, Stellar's home market, with a global product), clear innovation in anti-manipulation resolution, and a realistic Testnet working product within 14 days.
 
-## 13. Checklist submission
+## 13. Submission Checklist
 
-- [ ] Repo open-source publik dengan source code lengkap.
-- [ ] README: fungsi, target pengguna, cara menjalankan, bagian yang belum selesai/mocked dinyatakan jujur.
-- [ ] Berjalan di Stellar testnet dengan contract ID dan transaction hash untuk verifikasi.
-- [ ] Instruksi "How to run" satu perintah di README atau AGENTS.md.
-- [ ] Live link demo (bila ada).
-- [ ] Video demo (opsional, sangat disarankan).
-- [ ] Teks submission DoraHacks.
-- [ ] Submit sebelum 28 Desember 2026.
+- [ ] Public open-source repository with complete source code.
+- [ ] `README.md`: features, target users, how to run, and honest disclosure of any mocked/unfinished parts.
+- [ ] Running on Stellar Testnet with Contract ID and transaction hash for verification.
+- [ ] One-command "How to run" instructions in `README.md` or `AGENTS.md`.
+- [ ] Live demo link (if available).
+- [ ] Demo video (optional, strongly recommended).
+- [ ] DoraHacks submission write-up.
+- [ ] Submit before December 28, 2026.

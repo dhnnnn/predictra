@@ -1,7 +1,7 @@
 # Predictra — Monorepo Blueprint
 
-> Target layout untuk discaffold. Selaras dengan `docs/onboarding.md` (Stellar Hacks: Full Orbit, target submit 28 Des 2026).
-> Semua folder memetakan ke hosting/hosting gratis atau on-chain (Stellar testnet).
+> Target layout for the Predictra monorepo. Aligned with `docs/onboarding.md` and `docs/PRD.md` (Stellar Hacks: Full Orbit, target submission Dec 28, 2026).
+> All folders map to free hosting tiers or on-chain Stellar Testnet.
 
 ## Structure
 
@@ -9,66 +9,67 @@
 predictra/
 ├── apps/
 │   ├── web/            # Next.js 15 (App Router) + Freighter + Stellar SDK → Vercel (root dir: apps/web)
-│   ├── api/            # ElysiaJS (Bun): read-layer pasar, agregator oracle, tx builder → CF Workers
-│   └── indexer/        # Event listener + poller oracle (Reflector/RedStone/Chainlink)
-│                       #   + monitor circuit breaker → CF scheduled worker (cron) atau Fly.io
-│   │
+│   ├── api/            # ElysiaJS (Bun): read-layer, oracle aggregator, tx builder → CF Workers
+│   └── indexer/        # Event listener + oracle poller (Reflector/RedStone/Chainlink)
+│                       #   + circuit breaker monitor → CF scheduled worker (cron) or Fly.io
+│
 ├── packages/
 │   ├── contracts/      # Soroban (Rust), Soroban Rust SDK 30.0.0, Protocol 30 "Bell"
-│   │                   #   predictra_market: create_market, buy_position, resolve,
-│   │                   #   claim, refund → deploy ke Stellar testnet (no hosting)
-│   ├── shared/         # Chain constants (Stellar testnet), tipe TS bersama,
-│   │                   #   config oracle & ambang circuit breaker (dipakai web & indexer)
-│   └── sdk/            # Client SDK publik (wrapper Stellar JavaScript SDK 17.4.0)
+│   │   ├── market/     # predictra_market: create_market, buy_position, resolve, claim, refund
+│   │   └── mock-oracle/# Demo/testnet mock oracle contract
+│   ├── shared/         # Chain constants (Stellar Testnet), shared TS types,
+│   │                   #   oracle config & circuit breaker thresholds (used by web, api, indexer)
+│   └── sdk/            # Public client SDK (wrapper around @stellar/stellar-sdk)
 │
-├── turbo.json          # Turborepo pipelines (build/test/deploy)
-├── package.json        # bun/pnpm workspaces
+├── turbo.json          # Turborepo pipelines (build/typecheck/test/dev)
+├── package.json        # Bun workspaces
 ├── Dockerfile          # Submission Docker image
-├── docker-compose.yml  # One-command local run (web + indexer + localnet/testnet)
-├── AGENTS.md           # Instruksi "How to run" satu perintah (untuk juri)
-└── docs/               # Project documentation (onboarding.md, blueprint ini)
+├── docker-compose.yml  # One-command local run (web + api + indexer)
+├── AGENTS.md           # One-command "How to run" instructions for judges
+└── docs/               # Project documentation (PRD.md, onboarding.md, ARCHITECTURE_PLAN.md, blueprint)
 ```
 
-## Deployment map (semua gratis)
+## Deployment Map (All Free Tiers)
 
 | Folder | Platform | Notes |
 |---|---|---|
-| apps/web | Vercel (atau static hosting) | Set Root Directory = `apps/web`; auto-deploy on push; live link demo untuk submission |
-| apps/api | Cloudflare Workers | ElysiaJS Workers-compatible; read-layer pasar, agregator oracle & tx builder |
-| apps/indexer | CF scheduled worker (cron trigger) atau Fly.io | Poll harga oracle + event pasar tiap 1–5 menit; fallback: jalankan lokal via docker-compose |
-| packages/contracts | — (on-chain) | Deploy ke Stellar testnet via Stellar CLI 30.0.1 / Scaffold Stellar; submit contract ID + tx hash |
-| packages/shared, sdk | — | Dibundle ke apps; source di repo saja |
-| Root Docker | Docker Hub (free public repo) | Fallback requirement "packaged Docker image" |
+| `apps/web` | Vercel (or static hosting) | Set Root Directory = `apps/web`; auto-deploy on push; live demo URL for submission |
+| `apps/api` | Cloudflare Workers | ElysiaJS Workers-compatible; market read-layer, oracle aggregator & tx builder |
+| `apps/indexer` | CF scheduled worker (cron) or Fly.io | Poll oracle prices + market events every 1–5 min; fallback: run locally via `docker-compose` |
+| `packages/contracts` | — (on-chain) | Deploy to Stellar Testnet via Stellar CLI 30.0.1 / Scaffold Stellar; submit Contract ID + tx hash |
+| `packages/shared`, `sdk` | — | Bundled into apps; source in repo only |
+| Root Docker | Docker Hub (free public repo) | Fallback "packaged Docker image" submission requirement |
 
-## Key configs
+## Key Configs
 
-- `Cargo.toml` + `Soroban.toml` di packages/contracts (Soroban Rust SDK 30.0.0, target testnet)
-- `wrangler.toml` di apps/indexer (Workers + cron trigger, bila pakai CF)
-- `vercel.json` opsional di apps/web
-- Definisi chain Stellar testnet + alamat kontrak + config oracle (Reflector, RedStone, Chainlink) di packages/shared
-- Mode **mock oracle** didokumentasikan jujur di README bila oracle testnet terbatas (lihat §11 onboarding)
+- `Cargo.toml` in `packages/contracts/` (Soroban Rust SDK 30.0.0, workspace members `market` and `mock-oracle`)
+- `wrangler.toml` in `apps/api/` and `apps/indexer/` (Workers + cron triggers)
+- `vercel.json` (optional) in `apps/web/`
+- Stellar Testnet chain constants, contract IDs, and oracle thresholds in `packages/shared/`
+- **Mock oracle mode** documented honestly in `README.md` if testnet oracle feeds are limited (see `onboarding.md` §11)
 
-## Kontrak inti (packages/contracts)
+## Core Contract Functions (`packages/contracts/market`)
 
-| Fungsi | Deskripsi |
+| Function | Description |
 |---|---|
-| `create_market` | Buat pasar: aset, strike price, waktu berakhir |
-| `buy_position` | Beli posisi YES/NO dengan stablecoin testnet (pool parimutuel) |
-| `resolve` | Baca 2–3 oracle → median → cek circuit breaker |
-| `claim` | Pemenang klaim payout |
-| `refund` | Refund semua taruhan bila sengketa tidak capai konsensus |
+| `initialize` | Set admin, settlement token (USDC SAC), `max_deviation_bps`, `dispute_window` |
+| `create_market` | Create a market with asset symbol, strike price, and end time |
+| `buy_position` | Buy a YES/NO position using Testnet USDC (parimutuel pool) |
+| `resolve` | Read 2–3 oracle prices -> compute median -> check circuit breaker |
+| `claim` | Winner claims proportional parimutuel payout |
+| `refund` | Refund all stakes if dispute fails to reach consensus before deadline |
 
-## Workflow harian (dari rencana build)
+## Daily Build Workflow
 
-1. **15–16 Des:** Scaffold monorepo ini, deploy kontrak hello-world ke testnet, pastikan pipeline turbo jalan.
-2. **17–20 Des:** Kontrak inti di packages/contracts + tes. **Gate: kontrak inti harus jalan di testnet, else potong scope.**
-3. **21–24 Des:** apps/web + indexer, alur demo end-to-end. Freeze fitur 24 Des.
-4. **25–26 Des:** Polish UI, README, AGENTS.md, uji clone bersih.
-5. **27–28 Des:** Video demo + submit DoraHacks (checklist lengkap di `onboarding.md` §13).
+1. **Dec 15–16:** Scaffold monorepo, verify pipeline (`turbo run typecheck`, `cargo test`), deploy skeleton to Testnet.
+2. **Dec 17–20:** Implement core contracts + unit tests. **Gate: core contracts must run on Testnet by Dec 20, otherwise cut scope.**
+3. **Dec 21–24:** Implement `apps/api`, `packages/sdk`, `apps/web`, and end-to-end demo flow. Feature freeze Dec 24.
+4. **Dec 25–26:** Polish UI, `README.md`, `AGENTS.md`, clean clone test.
+5. **Dec 27–28:** Record demo video and submit on DoraHacks (full checklist in `onboarding.md` §13).
 
-## Definisi "done" per paket
+## Definition of Done per Package
 
-- `contracts`: lolos `cargo test` + ter-deploy testnet, contract ID tercatat.
-- `web`: alur demo 60 detik (onboarding §9) jalan mulus tanpa setup manual.
-- `indexer`: harga oracle tampil di panel + circuit breaker ter-trigger pada oracle menyimpang.
-- `sdk`: contoh skrip buy/resolve/claim berjalan satu perintah.
+- `contracts`: `cargo test` passes + deployed to Testnet with recorded Contract ID.
+- `web`: 60-second judge demo flow (`onboarding.md` §9) runs smoothly without manual setup.
+- `api` / `indexer`: oracle readings display in UI panel + circuit breaker trips on simulated deviation.
+- `sdk`: `buy` / `resolve` / `claim` flow works cleanly end-to-end.
