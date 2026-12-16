@@ -1,5 +1,6 @@
 import { STELLAR_CONFIG } from "@predictra/shared";
 import { Reveal } from "@/components/Reveal";
+import { DeployedContracts } from "@/components/DeployedContracts";
 
 const LIFECYCLE_EVENTS = [
   {
@@ -60,6 +61,10 @@ export default function ProofPage() {
       </Reveal>
 
       <Reveal delay={60}>
+        <DeployedContracts />
+      </Reveal>
+
+      <Reveal delay={80}>
         <section className="grid-4">
           <div className="card">
             <div className="kpi-label">Soroban SDK</div>
