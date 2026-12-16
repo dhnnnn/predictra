@@ -20,8 +20,8 @@ export function Navbar() {
           <Image
             src="/logo.png"
             alt="Predictra logo"
-            width={26}
-            height={26}
+            width={34}
+            height={34}
             className="brand-logo"
             priority
           />
