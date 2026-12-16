@@ -1,5 +1,10 @@
 import { Elysia } from "elysia";
-import { computeImpliedProbability, type Market } from "@predictra/shared";
+import {
+  computeImpliedProbability,
+  type Market,
+  type MarketStatus,
+} from "@predictra/shared";
+import { env } from "../config/env";
 
 const SEED_MARKETS: Market[] = [
   {
@@ -10,57 +15,48 @@ const SEED_MARKETS: Market[] = [
     strikePrice: 0.15,
     endTime: 1798416000,
     disputeDeadline: 1798459200,
-    totalYes: 620,
-    totalNo: 380,
-    status: "Open",
-    outcome: null,
-    resolvedPrice: null,
-  },
-  {
-    id: 2,
-    title: "EUR/USD above 1.10 at end of month?",
-    category: "FX",
-    assetSymbol: "EURUSD",
-    strikePrice: 1.1,
-    endTime: 1798675200,
-    disputeDeadline: 1798718400,
-    totalYes: 410,
-    totalNo: 590,
-    status: "Open",
-    outcome: null,
-    resolvedPrice: null,
-  },
-  {
-    id: 3,
-    title: "BTC above $100,000 this week?",
-    category: "Crypto",
-    assetSymbol: "BTC",
-    strikePrice: 100000,
-    endTime: 1798416000,
-    disputeDeadline: 1798459200,
-    totalYes: 540,
-    totalNo: 460,
+    totalYes: 5000,
+    totalNo: 3000,
     status: "Open",
     outcome: null,
     resolvedPrice: null,
   },
 ];
 
+/**
+ * Read the market snapshot the indexer cron wrote to KV. Returns null when
+ * running locally without KV, or before the first cron pass.
+ */
+async function kvSnapshot(): Promise<Market[] | null> {
+  const ns = (globalThis as { __STATE_KV__?: KVNamespace }).__STATE_KV__;
+  if (!ns) return null;
+  try {
+    const raw = await ns.get("markets:snapshot", "json");
+    return Array.isArray(raw) && raw.length > 0 ? (raw as Market[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function withProb(m: Market) {
+  return { ...m, probability: computeImpliedProbability(m.totalYes, m.totalNo) };
+}
+
 export const marketRoutes = new Elysia({ prefix: "/markets" })
-  .get("/", () => {
-    return SEED_MARKETS.map((m) => ({
-      ...m,
-      probability: computeImpliedProbability(m.totalYes, m.totalNo),
-    }));
+  .get("/", async () => {
+    const live = await kvSnapshot();
+    if (live && env.marketContractId) return live.map(withProb);
+    return SEED_MARKETS.map(withProb);
   })
-  .get("/:id", ({ params, set }) => {
-    const market = SEED_MARKETS.find((m) => m.id === Number(params.id));
+  .get("/:id", async ({ params, set }) => {
+    const id = Number(params.id);
+    const live = await kvSnapshot();
+    const market = (live ?? SEED_MARKETS).find((m) => m.id === id);
     if (!market) {
       set.status = 404;
       return { error: "Market not found" };
     }
-    return {
-      ...market,
-      probability: computeImpliedProbability(market.totalYes, market.totalNo),
-    };
+    return withProb(market);
   });
+
+export type { MarketStatus };

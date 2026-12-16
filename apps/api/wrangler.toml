@@ -1,8 +1,28 @@
+# Predictra API — Cloudflare Workers deploy
+# Deploy: bunx wrangler deploy   (dari apps/api) — one-shot command, no local server.
 name = "predictra-api"
 main = "src/index.ts"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-11-01"
+# ElysiaJS + @stellar/stellar-sdk need Node APIs.
 compatibility_flags = ["nodejs_compat"]
 
+[observability]
+enabled = true
+
+# Durable KV: caches on-chain market snapshots + oracle consensus so the
+# cron-driven indexer isolate shares data with the HTTP isolate.
+[[kv_namespaces]]
+binding = "STATE"
+id = "92e7e4bb73164477af09c8e35a8645a2"
+
+# The indexer writes snapshots here via a service binding (workers.dev
+# hosts cannot fetch each other over HTTP).
+[[services]]
+binding = "INDEXER"
+service = "predictra-indexer"
+
 [vars]
-ORACLE_MODE = "mock"
-ENABLE_DEMO_SIMULATION = "true"
+# Public config only — secrets go via `wrangler secret put`.
+SOROBAN_RPC_URL = "https://soroban-testnet.stellar.org"
+# MARKET_CONTRACT_ID defaults to the deployed Testnet contract; override here or via secret.
+# CORS_ORIGIN = "https://predictra-market.vercel.app"  # lock down in production

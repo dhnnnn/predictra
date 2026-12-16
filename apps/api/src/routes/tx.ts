@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import { sorobanClient } from "../services/soroban";
+import { getSorobanClient } from "../services/soroban";
 import { getOracleConsensus } from "../services/oracle-aggregator";
 import { env } from "../config/env";
 
@@ -11,6 +11,7 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
         set.status = 400;
         return { error: "MARKET_CONTRACT_ID is not configured" };
       }
+      const sorobanClient = await getSorobanClient();
       const xdr = await sorobanClient.buildBuyPositionTx(body);
       return { xdr };
     },
@@ -30,6 +31,7 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
         set.status = 400;
         return { error: "MARKET_CONTRACT_ID is not configured" };
       }
+      const sorobanClient = await getSorobanClient();
       const consensus = getOracleConsensus(body.assetSymbol);
       const prices = consensus.readings.map((r) => r.price);
       const xdr = await sorobanClient.buildResolveTx({
@@ -54,6 +56,7 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
         set.status = 400;
         return { error: "MARKET_CONTRACT_ID is not configured" };
       }
+      const sorobanClient = await getSorobanClient();
       const xdr = await sorobanClient.buildClaimTx(body);
       return { xdr };
     },
@@ -71,6 +74,7 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
         set.status = 400;
         return { error: "MARKET_CONTRACT_ID is not configured" };
       }
+      const sorobanClient = await getSorobanClient();
       const xdr = await sorobanClient.buildRefundTx(body);
       return { xdr };
     },

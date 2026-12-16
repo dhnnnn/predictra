@@ -1,11 +1,6 @@
 import { Elysia } from "elysia";
-import { PredictraClient } from "@predictra/sdk";
+import { getSorobanClient } from "../services/soroban";
 import { env } from "../config/env";
-
-const client = new PredictraClient({
-  rpcUrl: env.sorobanRpcUrl,
-  marketContractId: env.marketContractId,
-});
 
 export const healthRoutes = new Elysia({ prefix: "/health" }).get(
   "/",
@@ -14,6 +9,7 @@ export const healthRoutes = new Elysia({ prefix: "/health" }).get(
     let latestLedger = 0;
 
     try {
+      const client = await getSorobanClient();
       const health = await client.getHealth();
       stellarStatus = health.status;
       latestLedger = health.latestLedger;
