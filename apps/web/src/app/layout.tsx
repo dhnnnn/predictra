@@ -22,6 +22,10 @@ export const metadata: Metadata = {
   title: "Predictra — Real-World Risk Hedging on Stellar",
   description:
     "Binary prediction markets on Stellar settled by multi-oracle median with an automated circuit breaker.",
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({

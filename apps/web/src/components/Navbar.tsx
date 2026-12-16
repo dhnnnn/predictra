@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Image from "next/image";
 
 const NAV_ITEMS = [
   { href: "/", label: "Markets" },
@@ -16,7 +17,14 @@ export function Navbar() {
     <header className="topbar">
       <div className="shell topbar-inner">
         <Link href="/" className="brand">
-          <span className="brand-mark">P</span>
+          <Image
+            src="/logo.png"
+            alt="Predictra logo"
+            width={26}
+            height={26}
+            className="brand-logo"
+            priority
+          />
           <span>Predictra</span>
         </Link>
 
