@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 
 const COLUMNS = [
   {
@@ -43,7 +44,14 @@ export function Footer() {
         <div className="cols">
           <div>
             <Link href="/" className="brand">
-              <span className="brand-mark">P</span> Predictra
+              <Image
+                src="/logo.png"
+                alt="Predictra logo"
+                width={24}
+                height={24}
+                className="brand-logo"
+              />
+              Predictra
             </Link>
             <p style={{ maxWidth: 300 }}>
               Binary risk hedging on Stellar, settled by the median of three

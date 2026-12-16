@@ -94,17 +94,11 @@ a {
   letter-spacing: -0.03em;
 }
 
-.brand-mark {
+.brand-logo {
+  display: block;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  font-weight: 800;
+  object-fit: contain;
 }
 
 .nav {
@@ -546,18 +540,6 @@ a {
   font-family: var(--font-display), sans-serif;
   font-weight: 800;
   font-size: 1.05rem;
-}
-
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--paper);
-  display: grid;
-  place-items: center;
-  font-size: 0.85rem;
-  font-weight: 800;
 }
 
 .footer .base {
