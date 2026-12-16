@@ -88,7 +88,7 @@ export function Hero({ marketCount }: { marketCount: number }) {
             No trusted feed, no manual settlement, no silent wrong payout.
           </p>
           <div className="row">
-            <Link className="btn btn-primary lg" href="/markets/1">
+            <Link className="btn btn-primary lg" href="/markets/17wdrqp">
               Try the demo market, no wallet →
             </Link>
             <Link className="btn lg" href="/proof">

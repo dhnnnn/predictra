@@ -29,7 +29,7 @@ export function HowItWorks() {
                 <span className="mono">3 feeds · 500 bps</span>
               </div>
               <div className="hp-link">
-                <span className="mono">predicttra-market.vercel.app/markets/1</span>
+                <span className="mono">predicttra-market.vercel.app/markets/17wdrqp</span>
                 <span className="hp-btn">Open</span>
               </div>
             </div>
