@@ -498,110 +498,82 @@ a {
   transition: width 450ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Footer */
+/* Footer (Renew) */
 .footer {
   border-top: 2px solid var(--ink);
-  padding: 3.5rem 0 0;
-  margin-top: 3rem;
-}
-
-.footer-cta {
-  text-align: center;
-  padding: 0 1.25rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-  align-items: center;
-}
-
-.footer-cta p {
   color: var(--muted);
-  max-width: 46ch;
-  margin: 0;
+  padding: 3rem 0 2.25rem;
+  font-size: 0.875rem;
+  margin-top: 0;
 }
 
-.footer-cta .row {
-  justify-content: center;
-}
-
-.footer-cols {
+.footer .cols {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1fr;
-  gap: 2rem;
-  padding: 2.5rem 1.25rem;
-  border-top: 1px solid var(--line);
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 1.75rem;
 }
 
-.footer-brand {
+.footer h4 {
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin: 0 0 0.6rem;
+}
+
+.footer .cols p {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0.6rem 0 0;
+}
+
+.footer a {
+  color: var(--muted);
+  text-decoration: none;
+  display: block;
+  padding: 0.19rem 0;
+}
+
+.footer a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.footer .brand {
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   font-family: var(--font-display), sans-serif;
   font-weight: 800;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   background: var(--ink);
   color: var(--paper);
   display: grid;
   place-items: center;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   font-weight: 800;
 }
 
-.footer-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.footer-heading {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-  margin-bottom: 0.3rem;
-}
-
-.footer-link {
-  color: var(--ink-2);
-  text-decoration: none;
-  font-size: 0.9rem;
-  width: fit-content;
-}
-
-.footer-link:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.footer-bottom {
+.footer .base {
+  margin-top: 2.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
+  gap: 0.75rem;
   flex-wrap: wrap;
-  gap: 0.8rem;
-  border-top: 1px solid var(--line);
-  padding: 1.2rem 1.25rem 2rem;
-  font-size: 0.8rem;
+  font-size: 0.81rem;
 }
 
-@media (max-width: 900px) {
-  .footer-cols {
+@media (max-width: 760px) {
+  .footer .cols {
     grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
-  }
-}
-
-@media (max-width: 640px) {
-  .footer-cols {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1191,6 +1163,17 @@ a {
   .fade-up,
   .stampin {
     animation: none;
+  }
+  .stage-slide.on .paycard,
+  .stage-slide.on .pc-stamp,
+  .stage-slide.on .story-phone .sms,
+  .stage-slide.on .vf-row .vf-node,
+  .stage-slide.on .story-receipt .receipt-row,
+  .stage-slide.on .story-receipt .stamp-signed,
+  .stage-slide.on .tg-msg {
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
   .life-steps button[aria-selected="true"] .prog i {
     animation: none;
@@ -1810,6 +1793,390 @@ a {
   font-size: 1.2rem;
   font-weight: 800;
 }
+
+/* ---- Story visuals: Renew-style chapter pictures with entrance animations ---- */
+
+/* Step 1: paycards dealt one by one, stamps land after */
+.v-declined {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  height: 430px;
+}
+
+.paycard {
+  position: absolute;
+  left: calc(var(--i) * 26px);
+  top: calc(var(--i) * 132px);
+  width: min(330px, calc(100% - 56px));
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  background: #e9e7e0;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 18px rgba(20, 20, 20, 0.07);
+  font-size: 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pc-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.pc-bal small {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.pc-bal b {
+  font-family: var(--font-mono), monospace;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.pc-row {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+}
+
+.pc-stamp {
+  position: absolute;
+  right: 16px;
+  top: 34px;
+  transform: rotate(-9deg);
+  color: var(--bad);
+  border: 2.5px solid currentColor;
+  border-radius: 6px;
+  padding: 0.25rem 0.55rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  mix-blend-mode: multiply;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.pc-stamp small {
+  display: block;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 0.18rem;
+}
+
+.stage-slide.on .paycard {
+  animation: dealt 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  animation-delay: calc(var(--i) * 0.22s);
+}
+
+.stage-slide.on .pc-stamp {
+  animation: stampin2 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation-delay: calc(var(--i) * 0.22s + 0.4s);
+}
+
+@keyframes dealt {
+  from {
+    opacity: 0;
+    transform: translateX(40px) rotate(4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stampin2 {
+  from {
+    opacity: 0;
+    transform: rotate(-9deg) scale(2);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-9deg) scale(1);
+  }
+}
+
+/* Step 2: phone SMS fade in one by one (reuse .phone from hero) */
+.story-phone {
+  min-height: 480px;
+}
+
+.story-phone .sms {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+}
+
+.stage-slide.on .story-phone .sms {
+  animation: smsin 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  animation-delay: calc(var(--i) * 0.45s);
+}
+
+@keyframes smsin {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Step 3: flow diagram, nodes appear left to right */
+.v-flow {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.vf-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.vf-node {
+  position: relative;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 0.5rem 0.6rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.vf-node small {
+  font-size: 0.62rem;
+  color: var(--muted);
+  margin-top: 0.15rem;
+}
+
+.vf-node.x {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.vf-node.x small {
+  color: var(--bad);
+}
+
+.vf-node.dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.vf-node.dark small {
+  color: rgba(251, 250, 247, 0.6);
+}
+
+.vf-line {
+  flex: 1;
+  min-width: 10px;
+  border-top: 2px solid var(--line-strong);
+  align-self: center;
+}
+
+.vf-row.new .vf-node.dark {
+  border-color: var(--ink);
+}
+
+.vf-cap {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.stage-slide.on .vf-row.old .vf-node {
+  animation: nodein 0.4s ease-out both;
+  animation-delay: calc(var(--i, 0) * 0.12s);
+}
+
+.stage-slide.on .vf-row.old .vf-node:nth-child(1) { animation-delay: 0.1s; }
+.stage-slide.on .vf-row.old .vf-node:nth-child(3) { animation-delay: 0.3s; }
+.stage-slide.on .vf-row.old .vf-node:nth-child(5) { animation-delay: 0.5s; }
+.stage-slide.on .vf-row.old .vf-node:nth-child(7) { animation-delay: 0.7s; }
+
+.stage-slide.on .vf-row.new .vf-node:nth-child(1) { animation-delay: 1.1s; }
+.stage-slide.on .vf-row.new .vf-node:nth-child(3) { animation-delay: 1.35s; }
+.stage-slide.on .vf-row.new .vf-node:nth-child(5) { animation-delay: 1.6s; }
+.stage-slide.on .vf-row.new .vf-node:nth-child(7) { animation-delay: 1.85s; }
+
+.stage-slide.on .vf-row.new .vf-node,
+.stage-slide.on .vf-row.old .vf-node {
+  animation-name: nodein;
+  animation-fill-mode: both;
+}
+
+@keyframes nodein {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Step 4: receipt rows print one by one */
+.story-receipt {
+  width: 100%;
+  max-width: 400px;
+}
+
+.story-receipt h3 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+}
+
+.story-receipt .receipt-sub {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.story-receipt .receipt-row {
+  opacity: 0;
+}
+
+.stage-slide.on .story-receipt .receipt-row {
+  animation: print 0.4s ease-out both;
+  animation-delay: calc(var(--i) * 0.14s + 0.2s);
+}
+
+.stage-slide.on .story-receipt .stamp-signed {
+  animation: stampin2 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation-delay: calc(var(--i, 7) * 0.14s + 1.5s);
+  transform: rotate(-9deg);
+}
+
+/* Step 5: Telegram-style bot chat, messages fade up one by one */
+.v-tg {
+  width: 100%;
+  max-width: 400px;
+  background: #e7ebef;
+  border-radius: 16px;
+  padding: 0 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 6px 18px rgba(20, 20, 20, 0.07);
+  overflow: hidden;
+}
+
+.tg-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 -0.75rem 0.25rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.tg-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.tg-bar > span:last-child {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  font-size: 0.88rem;
+}
+
+.tg-bar small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-family: var(--font-mono), monospace;
+}
+
+.tg-msg {
+  align-self: flex-start;
+  max-width: 88%;
+  background: var(--card);
+  border-radius: 12px 12px 12px 4px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  opacity: 0;
+}
+
+.tg-msg b {
+  font-size: 0.88rem;
+}
+
+.tg-msg p {
+  margin: 0;
+}
+
+.tg-msg .mono {
+  font-size: 0.75rem;
+}
+
+.tg-msg.me {
+  align-self: flex-end;
+  background: #d9f2c9;
+  border-radius: 12px 12px 4px 12px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8rem;
+}
+
+.tg-btn {
+  display: block;
+  text-align: center;
+  background: #e7ebf3;
+  border-radius: 8px;
+  padding: 0.4rem;
+  color: #1c5fd6;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+a.tg-btn {
+  text-decoration: none;
+}
+
+.stage-slide.on .tg-msg {
+  animation: fadeup 0.4s ease-out both;
+}
+
+.stage-slide.on .tg-msg:nth-child(2) { animation-delay: 0.2s; }
+.stage-slide.on .tg-msg:nth-child(3) { animation-delay: 0.7s; }
+.stage-slide.on .tg-msg:nth-child(4) { animation-delay: 1.2s; }
+.stage-slide.on .tg-msg:nth-child(5) { animation-delay: 1.5s; }
 
 /* ---- Lifecycle (market start to finish) ---- */
 .life {

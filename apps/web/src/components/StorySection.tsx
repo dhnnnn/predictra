@@ -1,229 +1,213 @@
 "use client";
 
 import { StoryScroller } from "@/components/StoryScroller";
-import { Reveal } from "@/components/Reveal";
 
-function PhoneNotifs() {
-  return (
-    <div className="phone">
-      <div className="phone-notch" />
-      <div className="phone-caption">Tuesday · market end</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.8rem" }}>
-        <div className="notif notif-danger">
-          <div className="notif-header">
-            <span>Oracle · Chainlink</span>
-            <span>09:02</span>
-          </div>
-          <div>
-            Reading <strong>DEVIATED</strong>: $0.26 vs median $0.165. Spread
-            14,994 bps exceeds 500 bps tolerance.
-          </div>
-        </div>
-        <div className="notif notif-danger" style={{ animationDelay: "180ms" }}>
-          <div className="notif-header">
-            <span>Circuit Breaker</span>
-            <span>09:03</span>
-          </div>
-          <div>
-            Market <strong>PAUSED</strong>: resolution halted, funds locked
-            pending oracle consensus.
-          </div>
-        </div>
-        <div className="notif notif-success" style={{ animationDelay: "360ms" }}>
-          <div className="notif-header">
-            <span>Predictra</span>
-            <span>09:06</span>
-          </div>
-          <div>
-            Consensus restored (121 bps). Median $0.165 ≥ strike $0.15 →{" "}
-            <strong className="ok">YES wins</strong>. Payout claimed.{" "}
-            <a href="/proof" style={{ textDecoration: "underline" }}>
-              tx ↗
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/* Step 1 — Renew "Declined" cards: dealt one by one, stamp lands on each. */
 function DeclineCards() {
+  const cards = [
+    { feed: "Price feed · Unverified node", px: "$0.2610", why: "stale · 12 min old" },
+    { feed: "Price feed · Flash crash", px: "$0.0320", why: "liquidity wick · 3 sec old" },
+    { feed: "Price feed · Manipulated", px: "$0.0900", why: "spoofed · 40 sec old" },
+  ];
   return (
-    <div className="card-stack">
-      <div className="decline-card">
-        <div className="mono muted" style={{ fontSize: "0.75rem" }}>
-          Price feed · Unverified node
+    <div className="v-declined">
+      {cards.map((c, i) => (
+        <div className="paycard" key={c.px} style={{ ["--i" as string]: i }}>
+          <div className="pc-top">
+            <span>{c.feed}</span>
+            <span>#{i + 1}</span>
+          </div>
+          <div className="pc-bal">
+            <small>Reported</small>
+            <b>{c.px}</b>
+          </div>
+          <div className="pc-row">
+            <span>XLM / USD · vs median $0.165</span>
+          </div>
+          <span className="pc-stamp">
+            Deviated<small>{c.why}</small>
+          </span>
         </div>
-        <div className="mono" style={{ fontSize: "1.15rem", fontWeight: 600 }}>
-          $0.2610
-        </div>
-        <div className="mono muted" style={{ fontSize: "0.72rem" }}>
-          stale · 12 min old
-        </div>
-        <div className="decline-stamp">deviated</div>
-      </div>
-      <div className="decline-card">
-        <div className="mono muted" style={{ fontSize: "0.75rem" }}>
-          Price feed · Flash crash
-        </div>
-        <div className="mono" style={{ fontSize: "1.15rem", fontWeight: 600 }}>
-          $0.0320
-        </div>
-        <div className="mono muted" style={{ fontSize: "0.72rem" }}>
-          liquidity wick · 3 sec old
-        </div>
-        <div className="decline-stamp">deviated</div>
-      </div>
-      <div className="decline-card">
-        <div className="mono muted" style={{ fontSize: "0.75rem" }}>
-          Price feed · Manipulated
-        </div>
-        <div className="mono" style={{ fontSize: "1.15rem", fontWeight: 600 }}>
-          $0.0900
-        </div>
-        <div className="mono muted" style={{ fontSize: "0.72rem" }}>
-          spoofed · 40 sec old
-        </div>
-        <div className="decline-stamp">deviated</div>
+      ))}
+    </div>
+  );
+}
+
+/* Step 2 — the phone: notifications arrive one by one when the slide turns on. */
+function PhoneNotifs() {
+  const msgs = [
+    {
+      from: "Oracle · Chainlink",
+      at: "09:02",
+      tone: "bad",
+      body: (
+        <>
+          Reading <b>DEVIATED</b>: $0.26 vs median $0.165. Spread 14,994 bps
+          exceeds 500 bps tolerance.
+        </>
+      ),
+    },
+    {
+      from: "Circuit Breaker",
+      at: "09:03",
+      tone: "bad",
+      body: (
+        <>
+          Market <b>PAUSED</b>: resolution halted, funds locked pending oracle
+          consensus.
+        </>
+      ),
+    },
+    {
+      from: "Predictra",
+      at: "09:06",
+      tone: "good",
+      body: (
+        <>
+          Consensus restored (121 bps). Median $0.165 ≥ strike $0.15 →{" "}
+          <b>YES wins</b>. <a href="/proof">tx 0x4b62…a108 ↗</a>
+        </>
+      ),
+    },
+    {
+      from: "Predictra · headsup",
+      at: "21:40",
+      tone: "warn",
+      body: (
+        <>
+          Market #2 settles tomorrow (25 USDC pool). Two of three feeds agree so
+          far — top up before the window closes.
+        </>
+      ),
+    },
+  ];
+  return (
+    <div className="phone story-phone">
+      <div className="phone-notch" aria-hidden="true" />
+      <div className="phone-day">Tuesday · market end</div>
+      <div className="phone-msgs">
+        {msgs.map((m, i) => (
+          <div key={i} className={`sms ${m.tone}`} style={{ ["--i" as string]: i }}>
+            <div className="sms-head">
+              <span>{m.from}</span>
+              <span>{m.at}</span>
+            </div>
+            <p>{m.body}</p>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
+/* Step 3 — flow diagram: nodes fade in left to right. */
 function Diagram() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-      <div>
-        <div className="chain">
-          <span className="chain-box">Traders</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box">Market</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box danger">One oracle</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box danger">can decide</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box">Payout</span>
-        </div>
-        <p className="chain-caption">
-          Typical prediction market: one feed, one point of failure.
-        </p>
+    <div className="v-flow">
+      <div className="vf-row old">
+        <span className="vf-node">Traders</span>
+        <span className="vf-line" />
+        <span className="vf-node">Market</span>
+        <span className="vf-line" />
+        <span className="vf-node x">
+          One oracle
+          <small>can decide alone</small>
+        </span>
+        <span className="vf-line" />
+        <span className="vf-node">Payout</span>
       </div>
-
-      <div>
-        <div className="chain">
-          <span className="chain-box">Traders</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box dark">Predictra contract</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box">Median of 3</span>
-          <span className="chain-arrow">→</span>
-          <span className="chain-box">Payout</span>
-        </div>
-        <p className="chain-caption">
-          Predictra: Reflector, RedStone &amp; Chainlink agree, or nobody wins.
-        </p>
+      <p className="vf-cap">
+        Typical prediction market: one feed, one point of failure.
+      </p>
+      <div className="vf-row new">
+        <span className="vf-node">Traders</span>
+        <span className="vf-line" />
+        <span className="vf-node dark">Predictra contract</span>
+        <span className="vf-line" />
+        <span className="vf-node">
+          Median of 3
+          <small>Reflector · RedStone · Chainlink</small>
+        </span>
+        <span className="vf-line" />
+        <span className="vf-node">Payout</span>
       </div>
-
-      <div className="note">
-        On Testnet? You need none of this trust: simulate a deviating oracle
-        from the market page and watch the breaker trip.
-      </div>
+      <p className="vf-cap">
+        Predictra: the feeds agree, or nobody gets paid. On Testnet you can
+        simulate a deviating oracle from the market page and watch the breaker
+        trip.
+      </p>
     </div>
   );
 }
 
+/* Step 4 — receipt: lines print one by one, stamp lands last. */
 function Receipt() {
+  const rows: Array<[string, string]> = [
+    ["Asset", "XLM / USD"],
+    ["Strike", "$0.15"],
+    ["Oracles", "3 feeds"],
+    ["Max spread", "500 bps"],
+    ["Median price", "$0.165"],
+    ["Spread", "121 bps"],
+    ["Outcome", "YES"],
+  ];
   return (
-    <div className="receipt">
+    <div className="receipt story-receipt">
       <h3>RESOLUTION ORDER</h3>
-      <div className="receipt-sub">
-        Predictra · Testnet USDC · market #1
-      </div>
-
-      <div className="receipt-row">
-        <span>Asset</span>
-        <span>XLM / USD</span>
-      </div>
-      <div className="receipt-row">
-        <span>Strike</span>
-        <span>$0.15</span>
-      </div>
-      <div className="receipt-row">
-        <span>Oracles</span>
-        <span>3 feeds</span>
-      </div>
-      <div className="receipt-row">
-        <span>Max spread</span>
-        <span>500 bps</span>
-      </div>
-
+      <div className="receipt-sub">Predictra · Testnet USDC · market #1</div>
       <div className="receipt-sep" />
-
-      <div className="receipt-row">
-        <span>Median price</span>
-        <span>$0.165</span>
-      </div>
-      <div className="receipt-row">
-        <span>Spread</span>
-        <span>121 bps</span>
-      </div>
-      <div className="receipt-row">
-        <span>Outcome</span>
-        <span>YES</span>
-      </div>
-
+      {rows.map(([l, v], i) => (
+        <div key={l} className="receipt-row" style={{ ["--i" as string]: i }}>
+          <span>{l}</span>
+          <span>{v}</span>
+        </div>
+      ))}
       <div className="receipt-sep" />
-
-      <div className="receipt-row">
+      <div className="receipt-row" style={{ ["--i" as string]: rows.length }}>
         <span>Resolution proof</span>
         <a href="/proof" className="receipt-link">
           0x4b62…a108 ↗
         </a>
       </div>
-
-      <div className="stamp-signed">
-        Settled
-        <br />
-        enforced on chain
-      </div>
+      <div className="stamp-signed">Settled</div>
     </div>
   );
 }
 
+/* Step 5 — Renew Telegram mockup: messages fade up one by one. */
 function BotMockup() {
   return (
-    <div className="bot-mockup">
-      <div className="bot-header">
-        <div className="bot-avatar">P</div>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>Predictra</div>
-          <div className="mono muted" style={{ fontSize: "0.75rem" }}>
-            @predictra_guard
-          </div>
-        </div>
+    <div className="v-tg">
+      <div className="tg-bar">
+        <span className="tg-av">P</span>
+        <span>
+          <b>Predictra</b>
+          <small>@predictra_guard</small>
+        </span>
       </div>
-      <div className="bot-body">
-        <div className="bot-msg">
-          <div className="bot-msg-title">Resolution paused</div>
-          <div>
-            Chainlink deviated to $0.26 (14,994 bps &gt; 500 bps). Market is in
-            Disputed status while other feeds hold the median.
-          </div>
-          <span className="bot-msg-btn">View breaker state</span>
-        </div>
-        <div className="bot-msg">
-          <div className="bot-msg-title">Consensus restored</div>
-          <div>
-            Median $0.165 ≥ strike $0.15 → YES. Winners can now claim the
-            parimutuel pool.
-          </div>
-          <span className="bot-msg-btn">On-chain proof ↗</span>
-        </div>
-        <div className="bot-msg-user">/status</div>
-        <div className="bot-msg mono" style={{ fontSize: "0.8rem" }}>
+      <div className="tg-msg">
+        <b>Resolution paused</b>
+        <p>
+          Chainlink deviated to $0.26 (14,994 bps &gt; 500 bps). Market is in
+          Disputed status while other feeds hold the median.
+        </p>
+        <span className="tg-btn">View breaker state</span>
+      </div>
+      <div className="tg-msg">
+        <b>Consensus restored</b>
+        <p>
+          Median $0.165 ≥ strike $0.15 → YES. Winners can now claim the
+          parimutuel pool.
+        </p>
+        <a className="tg-btn" href="/proof">
+          On-chain proof ↗
+        </a>
+      </div>
+      <div className="tg-msg me">/status</div>
+      <div className="tg-msg">
+        <p className="mono">
           #1 XLM above $0.15? 3/3 oracles live, 121 bps spread, Resolved.
-        </div>
+        </p>
       </div>
     </div>
   );
@@ -299,7 +283,9 @@ export function StorySection() {
           <span className="avatar">P</span>
           <span>
             <b>Predictra</b>
-            <span>Market #1 · every event below happened on Stellar Testnet</span>
+            <span>
+              Market #1 · every event below happened on Stellar Testnet
+            </span>
           </span>
         </div>
       </div>
