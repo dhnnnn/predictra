@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { sorobanClient } from "../services/soroban";
+import { getSorobanClient } from "../services/soroban";
 import { env } from "../config/env";
 import type { Market, Position } from "@predictra/shared";
 
@@ -11,6 +11,7 @@ export const portfolioRoutes = new Elysia({ prefix: "/portfolio" }).get(
       return { error: "MARKET_CONTRACT_ID is not configured", positions: [] };
     }
 
+    const sorobanClient = await getSorobanClient();
     const count = await sorobanClient.getMarketCount().catch(() => 0);
     const positions: Array<Position & { market: Market | null }> = [];
 

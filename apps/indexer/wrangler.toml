@@ -1,6 +1,22 @@
+# Predictra Indexer — Cloudflare Workers deploy
+# Deploy: bunx wrangler deploy   (dari apps/indexer) — one-shot command.
 name = "predictra-indexer"
 main = "src/index.ts"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
 
 [triggers]
-crons = ["*/1 * * * *"]
+# Poll Soroban RPC for market state every minute (cron replaces setInterval).
+crons = ["* * * * *"]
+
+[vars]
+SOROBAN_RPC_URL = "https://soroban-testnet.stellar.org"
+
+# Durable state: market snapshots + ledger watermark survive isolate restarts.
+# Without KV the cron isolate and the HTTP isolate would never share data.
+[[kv_namespaces]]
+binding = "STATE"
+id = "a6256413f12946e19fdcfd720ea6d6db"
