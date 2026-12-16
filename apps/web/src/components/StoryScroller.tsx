@@ -13,7 +13,6 @@ interface StoryStep {
 }
 
 export function StoryScroller({ steps }: { steps: StoryStep[] }) {
-  const sectionRef = useRef<HTMLDivElement>(null);
   const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [active, setActive] = useState(0);
 
@@ -28,7 +27,6 @@ export function StoryScroller({ steps }: { steps: StoryStep[] }) {
     stepEls.forEach((el, i) => {
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      // distance between the step's vertical center and the viewport center
       const dist = Math.abs(rect.top + rect.height / 2 - viewportCenter);
       if (dist < bestDist) {
         bestDist = dist;
@@ -50,18 +48,19 @@ export function StoryScroller({ steps }: { steps: StoryStep[] }) {
   }, [recompute]);
 
   return (
-    <section ref={sectionRef} className="story" aria-label="Product story">
-      <div className="story-track">
-        {steps.map((step, i) => (
-          <div
-            key={step.eyebrow}
-            ref={(el) => {
-              stepRefs.current[i] = el;
-            }}
-            data-step={i}
-            className={`story-step ${i === active ? "is-active" : ""}`}
-          >
-            <div className="story-copy">
+    <section className="story" aria-label="Product story">
+      <div className="story-grid">
+        {/* Left: scrolling text steps */}
+        <div className="story-texts">
+          {steps.map((step, i) => (
+            <div
+              key={step.eyebrow}
+              ref={(el) => {
+                stepRefs.current[i] = el;
+              }}
+              data-step={i}
+              className={`story-text-step ${i === active ? "is-active" : ""}`}
+            >
               <p className="story-eyebrow">{step.eyebrow}</p>
               <h2
                 className="h1"
@@ -75,15 +74,30 @@ export function StoryScroller({ steps }: { steps: StoryStep[] }) {
                 </p>
               ))}
             </div>
+          ))}
+        </div>
 
-            <div className="story-side">
-              <div className="story-visual">{step.visual}</div>
-              <div className="mascot-slot">
-                <CharacterMascot mood={step.mood} line={step.caption} />
-              </div>
+        {/* Right: sticky visual stage — image stays pinned while text scrolls,
+            and crossfades to the next visual when the next step activates */}
+        <div className="story-visuals">
+          <div className="story-visual-sticky">
+            <div className="story-visual-stack">
+              {steps.map((step, i) => (
+                <div
+                  key={step.eyebrow}
+                  data-visual={i}
+                  className={`story-visual-cell ${i === active ? "is-active" : ""}`}
+                  aria-hidden={i !== active}
+                >
+                  <div className="story-visual">{step.visual}</div>
+                  <div className="mascot-slot">
+                    <CharacterMascot mood={step.mood} line={step.caption} />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
+        </div>
       </div>
 
       <div className="story-progress" aria-hidden="true">
