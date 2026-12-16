@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CharacterMascot } from "@/components/CharacterMascot";
 
 interface StoryStep {
@@ -14,40 +13,59 @@ interface StoryStep {
 }
 
 export function StoryScroller({ steps }: { steps: StoryStep[] }) {
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [active, setActive] = useState(0);
 
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-    const stepEls = Array.from(
-      section.querySelectorAll<HTMLElement>("[data-step]")
-    );
+  const recompute = useCallback(() => {
+    const stepEls = stepRefs.current;
+    if (!stepEls.length) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const idx = Number(entry.target.getAttribute("data-step"));
-            if (!Number.isNaN(idx)) setActive(idx);
-          }
-        }
-      },
-      { threshold: 0.5 }
-    );
+    const viewportCenter = window.innerHeight / 2;
+    let bestIdx = 0;
+    let bestDist = Number.POSITIVE_INFINITY;
 
-    stepEls.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    stepEls.forEach((el, i) => {
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const dist = Math.abs(rect.top + rect.height / 2 - viewportCenter);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    });
+
+    setActive(bestIdx);
   }, []);
 
+  useEffect(() => {
+    recompute();
+    window.addEventListener("scroll", recompute, { passive: true });
+    window.addEventListener("resize", recompute);
+    return () => {
+      window.removeEventListener("scroll", recompute);
+      window.removeEventListener("resize", recompute);
+    };
+  }, [recompute]);
+
   return (
-    <section ref={sectionRef} className="story" aria-label="Product story">
-      <div className="story-track">
-        {steps.map((step, i) => (
-          <div key={step.eyebrow} data-step={i} className="story-step">
-            <div className="story-copy">
+    <section className="story" aria-label="Product story">
+      <div className="story-grid">
+        {/* Left: scrolling text steps */}
+        <div className="story-texts">
+          {steps.map((step, i) => (
+            <div
+              key={step.eyebrow}
+              ref={(el) => {
+                stepRefs.current[i] = el;
+              }}
+              data-step={i}
+              className={`story-text-step ${i === active ? "is-active" : ""}`}
+            >
               <p className="story-eyebrow">{step.eyebrow}</p>
-              <h2 className="h1" style={{ fontSize: "clamp(1.8rem, 3.4vw, 2.7rem)" }}>
+              <h2
+                className="h1"
+                style={{ fontSize: "clamp(1.8rem, 3.4vw, 2.7rem)" }}
+              >
                 {step.title}
               </h2>
               {step.paragraphs.map((p, j) => (
@@ -56,23 +74,35 @@ export function StoryScroller({ steps }: { steps: StoryStep[] }) {
                 </p>
               ))}
             </div>
+          ))}
+        </div>
 
-            <div className="story-side">
-              <div className="story-visual">{step.visual}</div>
-              <div className="mascot-slot">
-                <CharacterMascot mood={step.mood} line={step.caption} />
-              </div>
+        {/* Right: sticky visual stage — image stays pinned while text scrolls,
+            and crossfades to the next visual when the next step activates */}
+        <div className="story-visuals">
+          <div className="story-visual-sticky">
+            <div className="story-visual-stack">
+              {steps.map((step, i) => (
+                <div
+                  key={step.eyebrow}
+                  data-visual={i}
+                  className={`story-visual-cell ${i === active ? "is-active" : ""}`}
+                  aria-hidden={i !== active}
+                >
+                  <div className="story-visual">{step.visual}</div>
+                  <div className="mascot-slot">
+                    <CharacterMascot mood={step.mood} line={step.caption} />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
+        </div>
       </div>
 
       <div className="story-progress" aria-hidden="true">
         {steps.map((_, i) => (
-          <span
-            key={i}
-            className={i === active ? "active" : ""}
-          />
+          <span key={i} className={i === active ? "active" : ""} />
         ))}
       </div>
     </section>
