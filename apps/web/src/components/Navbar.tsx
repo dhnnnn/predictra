@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { useWallet, shortAddr } from "@/components/WalletProvider";
 
 const NAV_ITEMS = [
   { href: "/", label: "Markets" },
@@ -12,6 +13,7 @@ const NAV_ITEMS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const { address, connecting, connect, disconnect } = useWallet();
 
   return (
     <header className="topbar">
@@ -51,9 +53,25 @@ export function Navbar() {
             <span className="dot live" />
             Testnet
           </span>
-          <Link href="/portfolio" className="btn">
-            Connect Wallet
-          </Link>
+          {address ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void disconnect()}
+              title="Click to disconnect"
+            >
+              {shortAddr(address)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void connect()}
+              disabled={connecting}
+            >
+              {connecting ? "Connecting…" : "Connect Wallet"}
+            </button>
+          )}
         </div>
       </div>
     </header>
