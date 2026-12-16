@@ -47,8 +47,8 @@ export function Footer() {
               <Image
                 src="/logo.png"
                 alt="Predictra logo"
-                width={24}
-                height={24}
+                width={30}
+                height={30}
                 className="brand-logo"
               />
               Predictra
