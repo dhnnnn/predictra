@@ -289,18 +289,20 @@ export function StorySection() {
   ];
 
   return (
-    <section>
-      <Reveal>
-        <p className="eyebrow" style={{ textAlign: "center" }}>
-          Why Predictra · Multi-Oracle Settlement
-        </p>
-        <h2
-          className="h1"
-          style={{ textAlign: "center", fontSize: "clamp(1.9rem, 4vw, 3rem)" }}
-        >
+    <section className="shell" id="story">
+      <div className="story-intro">
+        <p className="hero3-kicker">Why Predictra · Multi-oracle settlement</p>
+        <h2 className="h1" style={{ fontSize: "clamp(1.9rem, 4vw, 3rem)" }}>
           One bad price feed shouldn&apos;t decide your hedge.
         </h2>
-      </Reveal>
+        <div className="byline">
+          <span className="avatar">P</span>
+          <span>
+            <b>Predictra</b>
+            <span>Market #1 · every event below happened on Stellar Testnet</span>
+          </span>
+        </div>
+      </div>
       <StoryScroller steps={steps} />
     </section>
   );

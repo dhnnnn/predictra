@@ -1,110 +1,84 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CharacterMascot } from "@/components/CharacterMascot";
 
 interface StoryStep {
   eyebrow: string;
   title: string;
   paragraphs: string[];
-  visual: React.ReactNode;
+  visual: ReactNode;
   mood: "confused" | "concerned" | "surprised" | "neutral" | "happy";
   caption: string;
 }
 
+/**
+ * Renew-style scrollytelling: chapters scroll in the left column and activate
+ * via an IntersectionObserver band at the viewport center (-45%/+45%); the
+ * visual stage is sticky on the right and crossfades between slides.
+ */
 export function StoryScroller({ steps }: { steps: StoryStep[] }) {
-  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [active, setActive] = useState(0);
-
-  const recompute = useCallback(() => {
-    const stepEls = stepRefs.current;
-    if (!stepEls.length) return;
-
-    const viewportCenter = window.innerHeight / 2;
-    let bestIdx = 0;
-    let bestDist = Number.POSITIVE_INFINITY;
-
-    stepEls.forEach((el, i) => {
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const dist = Math.abs(rect.top + rect.height / 2 - viewportCenter);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    });
-
-    setActive(bestIdx);
-  }, []);
+  const refs = useRef<Array<HTMLDivElement | null>>([]);
 
   useEffect(() => {
-    recompute();
-    window.addEventListener("scroll", recompute, { passive: true });
-    window.addEventListener("resize", recompute);
-    return () => {
-      window.removeEventListener("scroll", recompute);
-      window.removeEventListener("resize", recompute);
-    };
-  }, [recompute]);
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            setActive(Number((e.target as HTMLElement).dataset.i));
+          }
+        }
+      },
+      { rootMargin: "-45% 0px -45% 0px" },
+    );
+    refs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
 
   return (
-    <section className="story" aria-label="Product story">
-      <div className="story-grid">
-        {/* Left: scrolling text steps */}
-        <div className="story-texts">
+    <div className="story-grid">
+      <ol className="chapters">
+        {steps.map((step, i) => (
+          <li
+            key={step.eyebrow}
+            ref={(el) => {
+              refs.current[i] = el as HTMLDivElement | null;
+            }}
+            data-i={i}
+            className={i === active ? "on" : ""}
+          >
+            <span className="ch-n">{step.eyebrow}</span>
+            <h3>{step.title}</h3>
+            <div className="ch-text">
+              {step.paragraphs.map((p, j) => (
+                <p key={j}>{p}</p>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="story-stage" aria-hidden="true">
+        <div className="stage-frame">
           {steps.map((step, i) => (
             <div
               key={step.eyebrow}
-              ref={(el) => {
-                stepRefs.current[i] = el;
-              }}
-              data-step={i}
-              className={`story-text-step ${i === active ? "is-active" : ""}`}
+              className={`stage-slide${i === active ? " on" : ""}`}
             >
-              <p className="story-eyebrow">{step.eyebrow}</p>
-              <h2
-                className="h1"
-                style={{ fontSize: "clamp(1.8rem, 3.4vw, 2.7rem)" }}
-              >
-                {step.title}
-              </h2>
-              {step.paragraphs.map((p, j) => (
-                <p key={j} className="story-text">
-                  {p}
-                </p>
-              ))}
+              {step.visual}
             </div>
           ))}
         </div>
-
-        {/* Right: sticky visual stage — image stays pinned while text scrolls,
-            and crossfades to the next visual when the next step activates */}
-        <div className="story-visuals">
-          <div className="story-visual-sticky">
-            <div className="story-visual-stack">
-              {steps.map((step, i) => (
-                <div
-                  key={step.eyebrow}
-                  data-visual={i}
-                  className={`story-visual-cell ${i === active ? "is-active" : ""}`}
-                  aria-hidden={i !== active}
-                >
-                  <div className="story-visual">{step.visual}</div>
-                  <div className="mascot-slot">
-                    <CharacterMascot mood={step.mood} line={step.caption} />
-                  </div>
-                </div>
-              ))}
-            </div>
+        <div className="stage-foot">
+          <CharacterMascot key={active} mood={steps[active].mood} line={steps[active].caption} />
+          <div className="stage-dots">
+            {steps.map((_, i) => (
+              <i key={i} className={i === active ? "on" : ""} />
+            ))}
           </div>
         </div>
       </div>
-
-      <div className="story-progress" aria-hidden="true">
-        {steps.map((_, i) => (
-          <span key={i} className={i === active ? "active" : ""} />
-        ))}
-      </div>
-    </section>
+    </div>
   );
 }

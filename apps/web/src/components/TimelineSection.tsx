@@ -1,254 +1,170 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Reveal } from "@/components/Reveal";
 
-const STEPS = [
+interface Step {
+  title: string;
+  line: string;
+  say: string;
+  event: string;
+  stamp: { text: string; sub?: string; tone: "good" | "warn" | "bad" | "slate" } | null;
+  foot: string;
+}
+
+/** Market #1 on Stellar Testnet, step by step. Auto-advances, receipt grows line by line. */
+const STEPS: Step[] = [
   {
-    n: 1,
     title: "A market opens",
-    sub: "Strike, feeds, tolerance — fixed up front.",
+    line: "Strike, feeds, tolerance — fixed up front.",
+    say: "Creating the market writes everything into the contract: the strike, the three oracle feeds, and the 500 bps tolerance. Nothing about settlement can be changed later, not even by the deployer.",
+    event: "created · market #1",
+    stamp: { text: "Open", tone: "good", sub: "strike $0.15 · 3 feeds" },
+    foot: "Funded with Testnet USDC",
   },
   {
-    n: 2,
     title: "You buy a side",
-    sub: "USDC into the parimutuel pool. No gas guessing.",
+    line: "USDC into the parimutuel pool.",
+    say: "Buying YES or NO is one USDC transfer into the pool. Your odds come from the ratio of the pool — set by other traders, not by a bookmaker — and the contract, not an exchange, holds the money.",
+    event: "buy_position(YES, 25 USDC)",
+    stamp: { text: "Taken", tone: "good" },
+    foot: "Pool: 412 USDC",
   },
   {
-    n: 3,
     title: "Oracle reads once",
-    sub: "One feed deviated. Breaker ready.",
+    line: "One feed deviated. Breaker ready.",
+    say: "At settlement, the contract reads all three feeds. Chainlink reported $0.26 against a $0.15 strike. On a single-oracle market, this would be the settlement — here, it's just one voice out of three.",
+    event: "Chainlink: $0.26",
+    stamp: null,
+    foot: "Median so far: $0.165",
   },
   {
-    n: 4,
     title: "Breaker trips",
-    sub: "Spread 14,994 bps > 500 bps. Paused.",
+    line: "Spread 14,994 bps > 500 bps. Paused.",
+    say: "The contract measured the spread between feeds itself and refused to settle while it exceeds tolerance. The market enters Disputed status: no payouts can move, and the deployer can't override the pause.",
+    event: "CircuitBreaker(14,994 bps)",
+    stamp: { text: "Paused", tone: "warn", sub: "spread exceeds 500 bps" },
+    foot: "Dispute window opens",
   },
   {
-    n: 5,
     title: "Median holds",
-    sub: "Two feeds still agree. Resolution proceeds.",
+    line: "Two feeds still agree. Resolution proceeds.",
+    say: "Reflector and RedStone never moved. The contract settles on the median of the declared feeds — the outlier is isolated, and the resolution carries the spread it was settled at, on chain.",
+    event: "median($0.165) · 121 bps",
+    stamp: { text: "Recovered", tone: "good", sub: "consensus restored" },
+    foot: "Outcome: YES",
   },
   {
-    n: 6,
     title: "Winners claim",
-    sub: "Payout enforced by Soroban, nothing manual.",
+    line: "Payout enforced by Soroban, nothing manual.",
+    say: "Winners claim their share of the pool directly from the contract. Open the resolution on Stellar Expert: the median, the spread, and the outcome are all in the transaction itself. This is what enforced settlement looks like.",
+    event: "claim() → 47.2 USDC",
+    stamp: { text: "Settled", tone: "good", sub: "enforced on chain" },
+    foot: "Back to normal",
   },
 ];
 
-const RECEIPTS: Array<{
-  step: number;
-  lines: Array<[string, string]>;
-  stamp?: string;
-  stampSub?: string;
-}> = [
-  {
-    step: 1,
-    lines: [
-      ["01 A market opens", "created"],
-      ["02 You buy a side", "·····"],
-      ["03 Oracle reads once", "·····"],
-      ["04 Breaker trips", "·····"],
-      ["05 Median holds", "·····"],
-      ["06 Winners claim", "·····"],
-    ],
-  },
-  {
-    step: 2,
-    lines: [
-      ["01 A market opens", "created · market #1"],
-      ["02 You buy a side", "buy_position(YES, 25 USDC)"],
-      ["03 Oracle reads once", "·····"],
-      ["04 Breaker trips", "·····"],
-      ["05 Median holds", "·····"],
-      ["06 Winners claim", "·····"],
-    ],
-  },
-  {
-    step: 3,
-    lines: [
-      ["01 A market opens", "created · market #1"],
-      ["02 You buy a side", "buy_position(YES, 25 USDC)"],
-      ["03 Oracle reads once", "Chainlink: $0.26"],
-      ["04 Breaker trips", "·····"],
-      ["05 Median holds", "·····"],
-      ["06 Winners claim", "·····"],
-    ],
-  },
-  {
-    step: 4,
-    lines: [
-      ["01 A market opens", "created · market #1"],
-      ["02 You buy a side", "buy_position(YES, 25 USDC)"],
-      ["03 Oracle reads once", "Chainlink: $0.26"],
-      ["04 Breaker trips", "CircuitBreaker(14,994 bps)"],
-      ["05 Median holds", "·····"],
-      ["06 Winners claim", "·····"],
-    ],
-    stamp: "PAUSED",
-    stampSub: "spread exceeds 500 bps",
-  },
-  {
-    step: 5,
-    lines: [
-      ["01 A market opens", "created · market #1"],
-      ["02 You buy a side", "buy_position(YES, 25 USDC)"],
-      ["03 Oracle reads once", "Chainlink: $0.26"],
-      ["04 Breaker trips", "CircuitBreaker(14,994 bps)"],
-      ["05 Median holds", "median($0.165) · 121 bps"],
-      ["06 Winners claim", "·····"],
-    ],
-    stamp: "RECOVERED",
-    stampSub: "consensus restored",
-  },
-  {
-    step: 6,
-    lines: [
-      ["01 A market opens", "created · market #1"],
-      ["02 You buy a side", "buy_position(YES, 25 USDC)"],
-      ["03 Oracle reads once", "Chainlink: $0.26"],
-      ["04 Breaker trips", "CircuitBreaker(14,994 bps)"],
-      ["05 Median holds", "median($0.165) · 121 bps"],
-      ["06 Winners claim", "claim() → 47.2 USDC"],
-    ],
-    stamp: "SETTLED",
-    stampSub: "enforced on chain",
-  },
-];
+const DUR = 6000;
 
 export function TimelineSection() {
-  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const [active, setActive] = useState(0);
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(true);
 
   useEffect(() => {
-    const recompute = () => {
-      const viewportCenter = window.innerHeight / 2;
-      let bestIdx = 0;
-      let bestDist = Number.POSITIVE_INFINITY;
-      stepRefs.current.forEach((el, i) => {
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        const dist = Math.abs(rect.top + rect.height / 2 - viewportCenter);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestIdx = i;
-        }
-      });
-      setActive(bestIdx);
-    };
-    recompute();
-    window.addEventListener("scroll", recompute, { passive: true });
-    window.addEventListener("resize", recompute);
-    return () => {
-      window.removeEventListener("scroll", recompute);
-      window.removeEventListener("resize", recompute);
-    };
-  }, []);
+    if (!auto) return;
+    const t = setTimeout(() => setI((n) => (n + 1) % STEPS.length), DUR);
+    return () => clearTimeout(t);
+  }, [i, auto]);
 
-  const receipt = RECEIPTS[active];
+  const s = STEPS[i];
+  const pick = (n: number) => {
+    setAuto(false);
+    setI(n);
+  };
 
   return (
-    <section className="tl" aria-label="Market lifecycle">
-      <Reveal>
-        <div className="cmp-head">
-          <h2 className="h1" style={{ fontSize: "clamp(1.9rem, 4vw, 3rem)" }}>
-            One real market,
-            <br />
-            start to finish.
-          </h2>
-          <p className="lead">
-            Six steps of market #1 on Stellar Testnet. Every line on the
-            receipt is a contract call you can open, including the resolution
-            the breaker refused.
-          </p>
+    <div className="life">
+      <div className="stack-lg">
+        <div
+          className="life-steps"
+          role="tablist"
+          aria-label="A market, step by step"
+          style={{ ["--dur" as string]: `${DUR}ms` }}
+        >
+          {STEPS.map((st, n) => (
+            <button key={st.title} role="tab" aria-selected={n === i} onClick={() => pick(n)}>
+              <span className="n">{n + 1}</span>
+              <span className="t">
+                <b>{st.title}</b>
+                <span>{st.line}</span>
+              </span>
+              {auto ? <span className="prog"><i key={`${i}-${n}`} /></span> : null}
+            </button>
+          ))}
         </div>
-      </Reveal>
+        <a className="btn btn-primary lg" href="/markets/1" style={{ alignSelf: "flex-start" }}>
+          Run all six yourself →
+        </a>
+      </div>
 
-      <div className="tl-grid">
-        <div className="tl-steps">
-          {STEPS.map((s, i) => (
-            <div
-              key={s.n}
-              ref={(el) => {
-                stepRefs.current[i] = el;
-              }}
-              className={`tl-step ${i === active ? "is-active" : ""}`}
-            >
-              <span className="tl-num mono">{s.n}</span>
-              <div>
-                <div className="tl-title">{s.title}</div>
-                <div className="tl-sub">{s.sub}</div>
-              </div>
+      <div className="stage" role="tabpanel" aria-live="polite">
+        <div className="row between">
+          <span className="small muted">Step {i + 1} of {STEPS.length}</span>
+          <span className="tiny muted">real, on Stellar testnet</span>
+        </div>
+        <div className="receipt wide" key={`r-${i}`}>
+          <div className="rc-h">Resolution order · market #1</div>
+          <div className="rc-s">XLM / USD · strike $0.15 · max spread 500 bps</div>
+          <hr />
+          {STEPS.slice(0, i + 1).map((st, n) => (
+            <div key={st.title} className={`rc-l${n === i ? " new" : ""}`}>
+              <span>{String(n + 1).padStart(2, "0")} {st.title}</span>
+              <span className="rc-ev">{st.event}</span>
             </div>
           ))}
-          <a href="/markets/1" className="btn btn-primary tl-cta">
-            Run all six yourself →
-          </a>
+          {STEPS.slice(i + 1).map((st, n) => (
+            <div key={st.title} className="rc-l ghost">
+              <span>{String(i + n + 2).padStart(2, "0")} ·····</span>
+              <span />
+            </div>
+          ))}
+          <hr />
+          <div className="rc-l">
+            <span>{s.foot}</span>
+            <span>0x4b62…a108</span>
+          </div>
+          {s.stamp ? (
+            <span key={`st-${i}`} className={`ink-stamp ${s.stamp.tone} stamp-in`}>
+              {s.stamp.text}
+              {s.stamp.sub ? <small>{s.stamp.sub}</small> : null}
+            </span>
+          ) : null}
         </div>
-
-        <div className="tl-right">
-          <div className="tl-meta mono">
-            <span>Step {active + 1} of {STEPS.length}</span>
-            <span className="faint">real, on Stellar testnet</span>
-          </div>
-          <div className="tl-receipt-wrap">
-            {RECEIPTS.map((r, i) => (
-              <div
-                key={r.step}
-                className={`tl-receipt ${i === active ? "is-active" : ""}`}
-                aria-hidden={i !== active}
-              >
-                <div className="receipt">
-                  <h3>RESOLUTION ORDER · MARKET #1</h3>
-                  <div className="receipt-sub">
-                    XLM / USD · strike $0.15 · max spread 500 bps
-                  </div>
-                  {r.lines.map(([l, v]) => (
-                    <div
-                      key={l}
-                      className="receipt-row"
-                      style={{ fontSize: "0.8rem" }}
-                    >
-                      <span className={l.startsWith("··") ? "faint" : ""}>
-                        {l}
-                      </span>
-                      <span className={v === "·····" ? "faint" : ""}>{v}</span>
-                    </div>
-                  ))}
-                  <div className="receipt-sep" />
-                  <div className="receipt-row">
-                    <span>Back to normal</span>
-                    <span>0x4b62…a108</span>
-                  </div>
-                  {r.stamp && (
-                    <div className="stamp-signed" style={{ position: "static", display: "inline-block", marginTop: "0.9rem" }}>
-                      {r.stamp}
-                      <br />
-                      <span style={{ fontWeight: 500, textTransform: "none", letterSpacing: 0 }}>
-                        {r.stampSub}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="tl-explain">
-            {active <= 1
-              ? "Positions are plain USDC entries in a parimutuel pool — the contract, not a bookmaker, holds the money."
-              : active === 2
-                ? "The deviating feed reported $0.26 against a $0.15 strike. On a single-oracle market, this would be the settlement."
-                : active === 3
-                  ? "The contract measured the spread itself and refused to settle. Nobody — not even the deployer — can override the pause."
-                  : active === 4
-                    ? "Two of three feeds still agreed. The median never moved; only the outlier was isolated."
-                    : "Winners claim their share of the pool directly from the contract. The resolution is verifiable on Stellar Expert."}
-          </p>
-          <div className="note tl-note mono">
-            On chain: {receipt.lines[active][1] !== "·····" ? receipt.lines[active][1] : "pending"}
-          </div>
-        </div>
+        <p className="say fade-up" key={`say-${i}`}>{s.say}</p>
+        <a
+          className={`chain${i === 3 ? " bad" : ""}`}
+          href="/proof"
+          style={{ color: "inherit", textDecoration: "none" }}
+        >
+          <span>On chain: <code>{s.event}</code></span>
+          <span>0x4b62…a108 ↗</span>
+        </a>
       </div>
-    </section>
+    </div>
+  );
+}
+
+export function TimelineHead() {
+  return (
+    <Reveal>
+      <div className="section-head">
+        <h2 className="h1">One real market, start to finish.</h2>
+        <p>
+          Six steps of market #1 on Stellar Testnet. Each line on the receipt is
+          a contract call you can open, including the resolution the breaker
+          refused.
+        </p>
+      </div>
+    </Reveal>
   );
 }
