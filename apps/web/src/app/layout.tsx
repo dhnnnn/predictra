@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Schibsted_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { ScrollProgress } from "@/components/ScrollProgress";
 import "./globals.css";
 
 const schibstedGrotesk = Schibsted_Grotesk({
@@ -37,7 +36,6 @@ export default function RootLayout({
     >
       <body>
         <Navbar />
-        <ScrollProgress />
         <main className="shell page">{children}</main>
         <Footer />
       </body>
