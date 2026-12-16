@@ -3,6 +3,10 @@ import { fetchMarkets } from "@/lib/api";
 import { MarketsClient } from "@/components/MarketsClient";
 import { Reveal } from "@/components/Reveal";
 import { StorySection } from "@/components/StorySection";
+import { CompareTable } from "@/components/CompareTable";
+import { TimelineSection } from "@/components/TimelineSection";
+import { PersonaTabs } from "@/components/PersonaTabs";
+import { ChainRules } from "@/components/ChainRules";
 
 export default async function HomePage() {
   const markets = await fetchMarkets();
@@ -43,6 +47,18 @@ export default async function HomePage() {
       <MarketsClient markets={markets} />
 
       <StorySection />
+
+      <CompareTable />
+
+      <div id="lifecycle">
+        <TimelineSection />
+      </div>
+
+      <PersonaTabs />
+
+      <div id="rules">
+        <ChainRules />
+      </div>
     </div>
   );
 }
