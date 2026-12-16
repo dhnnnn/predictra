@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MarketWithProbability } from "@/lib/api";
+import { marketSlug } from "@/lib/slug";
 
 function formatCountdown(endTime: number): string {
   const diff = endTime - Math.floor(Date.now() / 1000);
@@ -28,7 +29,7 @@ export function MarketCard({ market }: { market: MarketWithProbability }) {
 
   return (
     <Link
-      href={`/markets/${market.id}`}
+      href={`/markets/${marketSlug(market.id)}`}
       className="card card-interactive"
       style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
     >

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Schibsted_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { WalletProvider } from "@/components/WalletProvider";
 import "./globals.css";
 
 const schibstedGrotesk = Schibsted_Grotesk({
@@ -39,9 +40,11 @@ export default function RootLayout({
       className={`${schibstedGrotesk.variable} ${ibmPlexMono.variable}`}
     >
       <body>
-        <Navbar />
-        <main className="shell page">{children}</main>
-        <Footer />
+        <WalletProvider>
+          <Navbar />
+          <main className="shell page">{children}</main>
+          <Footer />
+        </WalletProvider>
       </body>
     </html>
   );
