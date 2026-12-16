@@ -1,5 +1,3 @@
-"use client";
-
 import { Reveal } from "@/components/Reveal";
 
 const RULES = [
@@ -43,56 +41,61 @@ const RULES = [
 
 export function ChainRules() {
   return (
-    <section className="rules" aria-label="Contract rules">
-      <Reveal>
-        <div className="cmp-head">
-          <h2 className="h1" style={{ fontSize: "clamp(1.9rem, 4vw, 3rem)" }}>
-            Six rules the chain enforces.
-            <br />
-            Each one has a test that tries to break it.
-          </h2>
-          <p className="lead">
-            Predictra can&apos;t break these, a market runner can&apos;t, and
-            neither can our own servers. Every rule maps to a unit test in the
-            contract crate.
-          </p>
-        </div>
-      </Reveal>
+    <section className="band" aria-label="Contract rules">
+      <div className="shell">
+        <Reveal>
+          <div className="section-head">
+            <h2 className="h1" style={{ fontSize: "clamp(1.9rem, 4vw, 3rem)" }}>
+              Six rules the chain enforces. Each one has a test that tries to
+              break it.
+            </h2>
+            <p>
+              Predictra can&apos;t break these, a market runner can&apos;t, and
+              neither can our own servers. Every rule maps to a unit test in the
+              contract crate.
+            </p>
+          </div>
+        </Reveal>
 
-      <div className="rules-grid">
-        {RULES.map((r) => (
-          <div key={r.n} className="rules-cell">
-            <div className="rules-row">
-              <span className="rules-num mono">{r.n}</span>
-              <div>
-                <div className="rules-title">{r.title}</div>
-                <p className="rules-body">{r.body}</p>
+        <div className="promises">
+          {RULES.map((r) => (
+            <div key={r.n}>
+              <span className="big-n">{r.n}</span>
+              <h3>{r.title}</h3>
+              <p>{r.body}</p>
+              <div className="refs">
                 <a
                   href="https://github.com/dhnnnn/predictra/blob/main/packages/contracts/market/src/lib.rs"
                   target="_blank"
                   rel="noreferrer"
-                  className="rules-test mono"
                 >
-                  {r.test}
+                  {r.test} ↗
                 </a>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
 
-      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "2rem" }}>
-        <a href="/proof" className="btn">
-          Read the resolution proof
-        </a>
-        <a
-          href="https://github.com/dhnnnn/predictra/tree/main/packages/contracts/market"
-          target="_blank"
-          rel="noreferrer"
-          className="btn"
+        <div
+          style={{
+            display: "flex",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+            marginTop: "2rem",
+          }}
         >
-          See the contract source
-        </a>
+          <a href="/proof" className="btn">
+            Read the resolution proof
+          </a>
+          <a
+            href="https://github.com/dhnnnn/predictra/tree/main/packages/contracts/market"
+            target="_blank"
+            rel="noreferrer"
+            className="btn"
+          >
+            See the contract source
+          </a>
+        </div>
       </div>
     </section>
   );
