@@ -24,10 +24,25 @@ const SEED_MARKETS: Market[] = [
 ];
 
 /**
- * Read the market snapshot the indexer cron wrote to KV. Returns null when
- * running locally without KV, or before the first cron pass.
+ * Read the market snapshot from the indexer via the service binding (the
+ * indexer owns the KV namespace; the API reads it through INDEXER.fetch).
+ * Falls back to the local STATE binding, then null.
  */
 async function kvSnapshot(): Promise<Market[] | null> {
+  const indexer = (globalThis as { __INDEXER__?: Fetcher }).__INDEXER__;
+  if (indexer) {
+    try {
+      const res = await indexer.fetch("https://indexer/status");
+      if (res.ok) {
+        const data = (await res.json()) as { markets?: Market[] };
+        if (Array.isArray(data.markets) && data.markets.length > 0) {
+          return data.markets;
+        }
+      }
+    } catch {
+      // fall through to STATE KV
+    }
+  }
   const ns = (globalThis as { __STATE_KV__?: KVNamespace }).__STATE_KV__;
   if (!ns) return null;
   try {

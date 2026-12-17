@@ -159,3 +159,58 @@ export async function createMarketOnChain(
   });
   return submitSignedXdr(signedTxXdr);
 }
+
+export interface CreateEventParams {
+  sourceAddress: string;
+  question: string;
+  endTime: number;
+}
+
+/** Create a free-form (Polymarket-style) event market on-chain. */
+export async function createEventMarketOnChain(
+  params: CreateEventParams
+): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-create-event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}
+
+/** Buy YES/NO on an event market. */
+export async function buyEventPositionOnChain(params: {
+  sourceAddress: string;
+  eventId: number;
+  isYes: boolean;
+  amount: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-buy-event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}

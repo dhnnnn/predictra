@@ -15,6 +15,33 @@ function categoryFor(symbol: string): Market["category"] {
   }
 }
 
+export interface EventMarket {
+  id: number;
+  question: string;
+  creator: string;
+  endTime: number;
+  totalYes: number;
+  totalNo: number;
+  status: string;
+  outcome: boolean | null;
+}
+
+function toEvent(
+  raw: Awaited<ReturnType<PredictraClient["getEvent"]>>
+): EventMarket | null {
+  if (!raw) return null;
+  return {
+    id: raw.id,
+    question: raw.question,
+    creator: raw.creator,
+    endTime: raw.endTime,
+    totalYes: raw.totalYes,
+    totalNo: raw.totalNo,
+    status: raw.status,
+    outcome: raw.outcome,
+  };
+}
+
 function toMarket(
   raw: Awaited<ReturnType<PredictraClient["getMarket"]>>
 ): Market | null {
@@ -45,7 +72,7 @@ function makeClient(env: Record<string, string | undefined>) {
     rpcUrl: env.SOROBAN_RPC_URL ?? STELLAR_CONFIG.sorobanRpcUrl,
     marketContractId:
       env.MARKET_CONTRACT_ID ??
-      "CDYCTHSGWMBPWF7MVE2AMZ2OJGB2XCSFEQBDLXY2OZEXGXSBHNNVULWR",
+      "CCQDPPAZOCVUBAQ2ICDAG4YPP6UHPDKQZ6Q5BA7KPM45TKQ6ICZWTFIU",
   });
 }
 
@@ -53,6 +80,7 @@ interface Snapshot {
   updatedAt: number;
   latestLedger: number;
   markets: Market[];
+  events: EventMarket[];
 }
 
 /** One poll pass: read all markets on-chain, return a snapshot object. */
@@ -63,7 +91,12 @@ export async function pollOnce(
   } = process.env as { SOROBAN_RPC_URL?: string; MARKET_CONTRACT_ID?: string }
 ): Promise<Snapshot> {
   const client = makeClient(env);
-  const snapshot: Snapshot = { updatedAt: 0, latestLedger: 0, markets: [] };
+  const snapshot: Snapshot = {
+    updatedAt: 0,
+    latestLedger: 0,
+    markets: [],
+    events: [],
+  };
 
   try {
     const health = await client.getHealth();
@@ -76,9 +109,18 @@ export async function pollOnce(
       if (m) markets.push(m);
     }
     snapshot.markets = markets;
+
+    const eventCount = await client.getEventCount();
+    const events: EventMarket[] = [];
+    for (let id = 1; id <= eventCount; id++) {
+      const e = toEvent(await client.getEvent(id));
+      if (e) events.push(e);
+    }
+    snapshot.events = events;
+
     snapshot.updatedAt = Date.now();
     console.log(
-      `[indexer] ${markets.length} market(s) @ ledger ${snapshot.latestLedger}`
+      `[indexer] ${markets.length} market(s), ${events.length} event(s) @ ledger ${snapshot.latestLedger}`
     );
   } catch (err) {
     console.error(
@@ -107,6 +149,7 @@ export default {
     const snapshot = await pollOnce(env);
     if (env.STATE && snapshot.updatedAt > 0) {
       await env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets));
+      await env.STATE.put("events:snapshot", JSON.stringify(snapshot.events));
       await env.STATE.put(
         "markets:meta",
         JSON.stringify({
@@ -124,17 +167,27 @@ export default {
   ): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/status") {
-      const [snapshot, meta] = await Promise.all([
+      const [snapshot, events, meta] = await Promise.all([
         env.STATE?.get("markets:snapshot", "json"),
+        env.STATE?.get("events:snapshot", "json"),
         env.STATE?.get("markets:meta", "json"),
       ]);
-      return Response.json({ meta, markets: snapshot ?? [] });
+      return Response.json({
+        meta,
+        markets: snapshot ?? [],
+        events: events ?? [],
+      });
+    }
+    if (url.pathname === "/events") {
+      const events = await env.STATE?.get("events:snapshot", "json");
+      return Response.json({ events: events ?? [] });
     }
     // Any other path: run one poll pass now (protected by no auth — it is
     // a read-only RPC loop, harmless to trigger).
     const snapshot = await pollOnce(env);
     if (env.STATE && snapshot.updatedAt > 0) {
       await env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets));
+      await env.STATE.put("events:snapshot", JSON.stringify(snapshot.events));
       await env.STATE.put(
         "markets:meta",
         JSON.stringify({

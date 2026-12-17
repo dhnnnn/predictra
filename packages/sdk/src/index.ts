@@ -37,6 +37,17 @@ export interface OnChainMarket {
   resolvedPrice: number | null;
 }
 
+export interface OnChainEventMarket {
+  id: number;
+  question: string;
+  creator: string;
+  endTime: number;
+  totalYes: number;
+  totalNo: number;
+  status: MarketStatus;
+  outcome: boolean | null;
+}
+
 export class PredictraClient {
   readonly server: SorobanRpc.Server;
   readonly networkPassphrase: string;
@@ -113,6 +124,90 @@ export class PredictraClient {
       []
     );
     return raw !== null ? Number(raw) : 0;
+  }
+
+  async getEventCount(): Promise<number> {
+    const raw = await this.simulateRead<bigint | number>("get_event_count", []);
+    return raw !== null ? Number(raw) : 0;
+  }
+
+  async getEvent(
+    eventId: number
+  ): Promise<OnChainEventMarket | null> {
+    const raw = await this.simulateRead<Record<string, unknown> | null>(
+      "get_event_view",
+      [nativeToScVal(eventId, { type: "u64" })]
+    );
+    if (!raw) return null;
+
+    const statusRaw = Array.isArray(raw.status)
+      ? String(raw.status[0])
+      : String(raw.status);
+
+    return {
+      id: Number(raw.id),
+      question: String(raw.question),
+      creator: String(raw.creator),
+      endTime: Number(raw.end_time),
+      totalYes: Number(raw.total_yes) / STELLAR_CONFIG.priceScale,
+      totalNo: Number(raw.total_no) / STELLAR_CONFIG.priceScale,
+      status: statusRaw as MarketStatus,
+      outcome:
+        raw.outcome === null || raw.outcome === undefined
+          ? null
+          : Boolean(raw.outcome),
+    };
+  }
+
+  async buildCreateEventMarketTx(params: {
+    sourceAddress: string;
+    question: string;
+    endTime: number;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "create_event_market", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.question, { type: "string" }),
+      nativeToScVal(params.endTime, { type: "u64" }),
+    ]);
+  }
+
+  async buildBuyEventPositionTx(params: {
+    sourceAddress: string;
+    eventId: number;
+    isYes: boolean;
+    amount: number;
+  }): Promise<string> {
+    const scaledAmount = BigInt(
+      Math.round(params.amount * STELLAR_CONFIG.priceScale)
+    );
+    return this.prepareWriteTx(params.sourceAddress, "buy_event_position", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.eventId, { type: "u64" }),
+      nativeToScVal(params.isYes, { type: "bool" }),
+      nativeToScVal(scaledAmount, { type: "i128" }),
+    ]);
+  }
+
+  async buildResolveEventTx(params: {
+    sourceAddress: string;
+    eventId: number;
+    outcome: boolean;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "resolve_event", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.eventId, { type: "u64" }),
+      nativeToScVal(params.outcome, { type: "bool" }),
+    ]);
+  }
+
+  async buildClaimEventTx(params: {
+    sourceAddress: string;
+    eventId: number;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "claim_event", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.eventId, { type: "u64" }),
+    ]);
   }
 
   async getMarket(marketId: number): Promise<OnChainMarket | null> {

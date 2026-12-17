@@ -30,6 +30,23 @@ pub struct Market {
     pub resolved_price: Option<i128>,
 }
 
+/// A free-form prediction market (Polymarket style): any yes/no question
+/// created and resolved by its creator — e.g. "Will the election happen
+/// before 2027?". Pools share the same parimutuel mechanics as price
+/// markets but settlement is the resolver's call, not an oracle median.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EventMarket {
+    pub id: u64,
+    pub question: soroban_sdk::String,
+    pub creator: Address,
+    pub end_time: u64,
+    pub total_yes: i128,
+    pub total_no: i128,
+    pub status: MarketStatus,
+    pub outcome: Option<bool>,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Position {
@@ -52,6 +69,8 @@ pub enum DataKey {
     OracleConfig,
     MarketCount,
     Market(u64),
+    EventCount,
+    Event(u64),
     Position(u64, Address),
 }
 
@@ -138,6 +157,13 @@ impl PredictraMarket {
             .get(&DataKey::Token)
             .expect("not initialized");
         token::Client::new(env, &token_id)
+    }
+
+    fn get_event(env: &Env, id: u64) -> EventMarket {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Event(id))
+            .unwrap_or_else(|| panic!("event not found"))
     }
 }
 
@@ -246,6 +272,151 @@ impl PredictraMarket {
 
         env.events()
             .publish(("position_bought", market_id), (buyer, is_yes, amount));
+    }
+
+    /// Create a free-form event market (Polymarket style). The creator is
+    /// also the resolver — settlement is their call after end_time.
+    pub fn create_event_market(
+        env: Env,
+        creator: Address,
+        question: soroban_sdk::String,
+        end_time: u64,
+    ) -> u64 {
+        creator.require_auth();
+        if env.ledger().timestamp() >= end_time {
+            panic!("end time must be in the future");
+        }
+        if question.len() == 0 {
+            panic!("empty question");
+        }
+        let count: u64 = env.storage().instance().get(&DataKey::EventCount).unwrap_or(0);
+        let id = count + 1;
+
+        let event = EventMarket {
+            id,
+            question,
+            creator: creator.clone(),
+            end_time,
+            total_yes: 0,
+            total_no: 0,
+            status: MarketStatus::Open,
+            outcome: None,
+        };
+        env.storage().persistent().set(&DataKey::Event(id), &event);
+        env.storage().instance().set(&DataKey::EventCount, &id);
+
+        env.events().publish(("event_created", id), end_time);
+        id
+    }
+
+    /// Buy YES/NO on an event market (same parimutuel mechanics).
+    pub fn buy_event_position(
+        env: Env,
+        buyer: Address,
+        event_id: u64,
+        is_yes: bool,
+        amount: i128,
+    ) {
+        buyer.require_auth();
+        if amount <= 0 {
+            panic!("amount must be positive");
+        }
+        let mut event = Self::get_event(&env, event_id);
+        if event.status != MarketStatus::Open {
+            panic!("market is not open");
+        }
+        if env.ledger().timestamp() >= event.end_time {
+            panic!("market has ended");
+        }
+
+        let token = Self::token_client(&env);
+        token.transfer(&buyer, &env.current_contract_address(), &amount);
+
+        if is_yes {
+            event.total_yes += amount;
+        } else {
+            event.total_no += amount;
+        }
+        env.storage().persistent().set(&DataKey::Event(event.id), &event);
+
+        let mut position = Self::get_position(&env, event_id, &buyer);
+        if is_yes {
+            position.yes_amount += amount;
+        } else {
+            position.no_amount += amount;
+        }
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(event_id, buyer.clone()), &position);
+
+        env.events().publish(
+            ("event_position_bought", event_id),
+            (buyer, is_yes, amount),
+        );
+    }
+
+    /// Creator resolves the event market after end_time. outcome true = YES.
+    pub fn resolve_event(env: Env, caller: Address, event_id: u64, outcome: bool) {
+        caller.require_auth();
+        let mut event = Self::get_event(&env, event_id);
+        if caller != event.creator {
+            panic!("only creator can resolve");
+        }
+        if env.ledger().timestamp() < event.end_time {
+            panic!("market has not ended");
+        }
+        match event.status {
+            MarketStatus::Open => {}
+            _ => panic!("market already settled"),
+        }
+
+        event.status = MarketStatus::Resolved;
+        event.outcome = Some(outcome);
+        env.storage().persistent().set(&DataKey::Event(event_id), &event);
+        env.events()
+            .publish(("event_resolved", event_id), outcome);
+    }
+
+    /// Winner claims proportional parimutuel payout from an event market.
+    pub fn claim_event(env: Env, claimer: Address, event_id: u64) -> i128 {
+        claimer.require_auth();
+        let event = Self::get_event(&env, event_id);
+        if event.status != MarketStatus::Resolved {
+            panic!("market is not resolved");
+        }
+        let outcome = event.outcome.expect("outcome");
+        let mut position = Self::get_position(&env, event_id, &claimer);
+        if position.claimed {
+            panic!("already claimed");
+        }
+
+        let winning_pool = if outcome { event.total_yes } else { event.total_no };
+        let losing_pool = if outcome { event.total_no } else { event.total_yes };
+        let my_stake = if outcome { position.yes_amount } else { position.no_amount };
+
+        position.claimed = true;
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(event_id, claimer.clone()), &position);
+
+        if winning_pool == 0 || my_stake == 0 {
+            return 0;
+        }
+        let payout = (my_stake * (winning_pool + losing_pool)) / winning_pool;
+
+        let token = Self::token_client(&env);
+        token.transfer(&env.current_contract_address(), &claimer, &payout);
+        env.events().publish(("event_claimed", event_id), (claimer, payout));
+        payout
+    }
+
+    /// View: event market metadata + pools.
+    pub fn get_event_view(env: Env, id: u64) -> Option<EventMarket> {
+        env.storage().persistent().get(&DataKey::Event(id))
+    }
+
+    pub fn get_event_count(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::EventCount).unwrap_or(0)
     }
 
     /// Resolve a market using the median of oracle prices with circuit breaker.
