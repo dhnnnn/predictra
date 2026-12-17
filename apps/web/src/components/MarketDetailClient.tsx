@@ -12,7 +12,12 @@ import {
   simulateOracleDeviation,
   type MarketWithProbability,
 } from "@/lib/api";
-import { buyPositionOnChain, claimOnChain, createUsdcTrustline } from "@/lib/transactions";
+import {
+  buyPositionOnChain,
+  sellPositionOnChain,
+  claimOnChain,
+  createUsdcTrustline,
+} from "@/lib/transactions";
 import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
 
@@ -157,8 +162,59 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
     }
   };
 
-  const handleSimulateDeviation = async (multiplier: number) => {
+  // Exit anytime: sell part or all of the YES/NO stake back to the pool at
+  // par (principal back) while the market is open — Polymarket-style exit.
+  const [sellAmount, setSellAmount] = useState("");
+  const handleSell = async () => {
+    if (!address || busy) return;
+    const amt = Number(sellAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setTxNotice("❌ Enter a valid amount to sell.");
+      return;
+    }
     setBusy(true);
+    setTxNotice("Building exit transaction…");
+    setTxHash(null);
+    try {
+      const result = await sellPositionOnChain({
+        sourceAddress: address,
+        marketId: market.id,
+        isYes: side === "YES",
+        amount: amt,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setMarket((prev) => ({
+          ...prev,
+          totalYes: prev.totalYes - (side === "YES" ? amt : 0),
+          totalNo: prev.totalNo - (side === "NO" ? amt : 0),
+        }));
+        setUserPosition((prev) => ({
+          ...prev,
+          yes: prev.yes - (side === "YES" ? amt : 0),
+          no: prev.no - (side === "NO" ? amt : 0),
+        }));
+        setTxNotice(
+          `✅ Exited ${amt} USDC ${side} — principal back on-chain.`
+        );
+        setSellAmount("");
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Transaction did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSimulateDeviation = async (multiplier: number) => {    setBusy(true);
     try {
       const next = await simulateOracleDeviation(
         market.assetSymbol,
@@ -558,6 +614,60 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                   ? `Buy ${side} Position (on-chain)`
                   : "Connect Wallet to Buy"}
             </button>
+
+            {(userPosition.yes > 0 || userPosition.no > 0) &&
+              market.status === "Open" && (
+                <div
+                  className="card-soft"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.5rem",
+                  }}
+                >
+                  <span style={{ fontSize: "0.85rem" }}>
+                    🔁 <strong>Exit anytime</strong> — sell stake back at par
+                    before the market ends (you give up upside for liquidity;
+                    remaining winners&apos; payout ratio improves).
+                  </span>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "0.5rem",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder={`Max ${side === "YES" ? userPosition.yes : userPosition.no}`}
+                      value={sellAmount}
+                      onChange={(e) => setSellAmount(e.target.value)}
+                      className="mono"
+                      style={{
+                        flex: 1,
+                        minWidth: "90px",
+                        padding: "0.5rem 0.6rem",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid var(--line-strong)",
+                        background: "var(--paper)",
+                        fontSize: "0.9rem",
+                        color: "var(--ink)",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy || Number(sellAmount) <= 0}
+                      onClick={() => void handleSell()}
+                    >
+                      {busy ? "…" : `Sell ${side}`}
+                    </button>
+                  </div>
+                </div>
+              )}
             {!address && (
               <p className="muted" style={{ fontSize: "0.78rem", margin: 0 }}>
                 Buying is a real Stellar transaction — your wallet will ask you

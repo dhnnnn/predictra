@@ -210,6 +210,40 @@ export class PredictraClient {
     ]);
   }
 
+  async buildSellPositionTx(params: {
+    sourceAddress: string;
+    marketId: number;
+    isYes: boolean;
+    amount: number;
+  }): Promise<string> {
+    const scaledAmount = BigInt(
+      Math.round(params.amount * STELLAR_CONFIG.priceScale)
+    );
+    return this.prepareWriteTx(params.sourceAddress, "sell_position", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.marketId, { type: "u64" }),
+      nativeToScVal(params.isYes, { type: "bool" }),
+      nativeToScVal(scaledAmount, { type: "i128" }),
+    ]);
+  }
+
+  async buildSellEventPositionTx(params: {
+    sourceAddress: string;
+    eventId: number;
+    isYes: boolean;
+    amount: number;
+  }): Promise<string> {
+    const scaledAmount = BigInt(
+      Math.round(params.amount * STELLAR_CONFIG.priceScale)
+    );
+    return this.prepareWriteTx(params.sourceAddress, "sell_event_position", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.eventId, { type: "u64" }),
+      nativeToScVal(params.isYes, { type: "bool" }),
+      nativeToScVal(scaledAmount, { type: "i128" }),
+    ]);
+  }
+
   async getMarket(marketId: number): Promise<OnChainMarket | null> {
     const raw = await this.simulateRead<Record<string, unknown>>(
       "get_market_view",
