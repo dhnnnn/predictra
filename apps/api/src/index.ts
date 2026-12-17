@@ -5,9 +5,30 @@ import { marketRoutes } from "./routes/markets";
 import { oracleRoutes } from "./routes/oracles";
 import { portfolioRoutes } from "./routes/portfolio";
 import { txRoutes } from "./routes/tx";
+import { apiKeyMatches, isPublicPath, unauthorized } from "./security/api-key";
+import { rateLimit } from "./security/rate-limit";
 
 export const app = new Elysia({ aot: false })
-  .use(cors())
+  .use(cors({ origin: "https://predictra-market.vercel.app" }))
+  .onRequest(({ request }) => {
+    // Workers-only guard: in Bun local dev env.API_KEY is unset and we skip
+    // auth so local testing keeps working. On Workers, fail closed. The
+    // Workers fetch handler copies env vars onto process.env before
+    // dispatching, so process.env.API_KEY holds the secret here.
+    const onWorkers =
+      typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !==
+      "undefined";
+    const url = new URL(request.url);
+    if (isPublicPath(url.pathname) || request.method === "OPTIONS") return;
+    const limited = rateLimit(request);
+    if (limited) return limited;
+    if (
+      onWorkers &&
+      !apiKeyMatches(request, process.env as { API_KEY?: string })
+    ) {
+      return unauthorized();
+    }
+  })
   .use(healthRoutes)
   .use(marketRoutes)
   .use(oracleRoutes)
