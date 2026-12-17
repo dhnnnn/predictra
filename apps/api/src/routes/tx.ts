@@ -5,6 +5,31 @@ import { env } from "../config/env";
 
 export const txRoutes = new Elysia({ prefix: "/tx" })
   .post(
+    "/build-create",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const sorobanClient = await getSorobanClient();
+      const xdr = await sorobanClient.buildCreateMarketTx({
+        sourceAddress: body.sourceAddress,
+        assetSymbol: body.assetSymbol,
+        strikePrice: body.strikePrice,
+        endTime: body.endTime,
+      });
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        assetSymbol: t.String({ maxLength: 12 }),
+        strikePrice: t.Number(),
+        endTime: t.Number(),
+      }),
+    }
+  )
+  .post(
     "/build-buy",
     async ({ body, set }) => {
       if (!env.marketContractId) {

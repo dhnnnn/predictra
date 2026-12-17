@@ -5,6 +5,8 @@ import type { MarketCategory } from "@predictra/shared";
 import type { MarketWithProbability } from "@/lib/api";
 import { MarketCard } from "@/components/MarketCard";
 import { Reveal } from "@/components/Reveal";
+import { CreateMarketModal } from "@/components/CreateMarketModal";
+import { useWallet } from "@/components/WalletProvider";
 
 const CATEGORIES: Array<"All" | MarketCategory> = [
   "All",
@@ -19,6 +21,8 @@ export function MarketsClient({
   markets: MarketWithProbability[];
 }) {
   const [category, setCategory] = useState<"All" | MarketCategory>("All");
+  const [createOpen, setCreateOpen] = useState(false);
+  const { address, connect, connecting } = useWallet();
 
   const filtered = useMemo(() => {
     if (category === "All") return markets;
@@ -81,19 +85,39 @@ export function MarketsClient({
             </p>
           </div>
 
-          <div className="seg" role="tablist" aria-label="Filter by category">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={category === cat}
-                className={`seg-btn ${category === cat ? "active" : ""}`}
-                onClick={() => setCategory(cat)}
-              >
-                {cat}
-              </button>
-            ))}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <div className="seg" role="tablist" aria-label="Filter by category">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === cat}
+                  className={`seg-btn ${category === cat ? "active" : ""}`}
+                  onClick={() => setCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!address) void connect();
+                else setCreateOpen(true);
+              }}
+              disabled={connecting}
+            >
+              {address ? "+ Create Market" : "Connect Wallet to Create"}
+            </button>
           </div>
         </div>
       </Reveal>
@@ -105,6 +129,13 @@ export function MarketsClient({
           </Reveal>
         ))}
       </section>
+
+      <CreateMarketModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        walletAddress={address}
+        onConnectNeeded={() => void connect()}
+      />
     </div>
   );
 }

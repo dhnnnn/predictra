@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { useWallet, shortAddr } from "@/components/WalletProvider";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Markets" },
+  { href: "/", label: "Home" },
+  { href: "/markets", label: "Markets" },
   { href: "/proof", label: "Proof" },
   { href: "/portfolio", label: "Portfolio" },
 ];
@@ -34,7 +35,7 @@ export function Navbar() {
           {NAV_ITEMS.map((item) => {
             const active =
               item.href === "/"
-                ? pathname === "/" || pathname.startsWith("/markets")
+                ? pathname === "/"
                 : pathname.startsWith(item.href);
             return (
               <Link

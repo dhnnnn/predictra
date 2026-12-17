@@ -3,12 +3,6 @@ import { STELLAR_CONFIG, type Market } from "@predictra/shared";
 
 const POLL_MS = Number(process.env.INDEXER_POLL_MS ?? 15_000);
 
-const TITLE_HINTS: Record<string, string> = {
-  XLM: "XLM above strike by market end?",
-  BTC: "BTC above strike by market end?",
-  EURUSD: "EUR/USD above strike by market end?",
-};
-
 function categoryFor(symbol: string): Market["category"] {
   switch (symbol.toUpperCase()) {
     case "EURUSD":
@@ -25,11 +19,14 @@ function toMarket(
   raw: Awaited<ReturnType<PredictraClient["getMarket"]>>
 ): Market | null {
   if (!raw) return null;
+  const strike = raw.strikePrice;
+  const strikeLabel =
+    strike >= 1000
+      ? strike.toLocaleString("en-US", { maximumFractionDigits: 0 })
+      : String(strike);
   return {
     id: raw.id,
-    title:
-      TITLE_HINTS[raw.assetSymbol.toUpperCase()] ??
-      `${raw.assetSymbol} above strike?`,
+    title: `${raw.assetSymbol} above $${strikeLabel} by market end?`,
     category: categoryFor(raw.assetSymbol),
     assetSymbol: raw.assetSymbol.toUpperCase(),
     strikePrice: raw.strikePrice,

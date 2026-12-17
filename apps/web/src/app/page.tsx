@@ -1,6 +1,5 @@
 import { fetchMarkets } from "@/lib/api";
 import { Hero } from "@/components/Hero";
-import { MarketsClient } from "@/components/MarketsClient";
 import { HowItWorks } from "@/components/HowItWorks";
 import { StorySection } from "@/components/StorySection";
 import { CompareTable } from "@/components/CompareTable";
@@ -15,7 +14,6 @@ export default async function HomePage() {
       <div className="shell">
         <Hero marketCount={markets.length} />
       </div>
-      <MarketsClient markets={markets} />
       <HowItWorks />
       <StorySection />
       <CompareTable />
