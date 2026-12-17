@@ -15,7 +15,18 @@ export interface MarketWithProbability extends Market {
   };
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+/**
+ * Client-side data access.
+ *
+ * The browser never talks to the Cloudflare Workers API directly — it calls
+ * Next.js internal proxy routes under /api/* which inject the secret API key
+ * server-side (see src/lib/server-proxy.ts). This keeps both the Workers
+ * endpoint URL and the API key out of the client bundle.
+ *
+ * Every call falls back to local demo data when the proxy is unreachable, so
+ * the site remains fully functional without any backend configured.
+ */
+const API_BASE = "/api";
 
 export const FALLBACK_MARKETS: Market[] = [
   {
@@ -129,9 +140,9 @@ function toMarketWithProb(m: Market): MarketWithProbability {
 }
 
 export async function fetchMarkets(): Promise<MarketWithProbability[]> {
-  if (API_URL) {
+  if (API_BASE) {
     try {
-      const res = await fetch(`${API_URL}/markets`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE}/markets`, { cache: "no-store" });
       if (res.ok) {
         const rows = (await res.json()) as Array<
           Market & { probability: { yesPct?: number; noPct?: number; yes?: number; no?: number; totalPool?: number } }
@@ -155,9 +166,9 @@ export async function fetchMarkets(): Promise<MarketWithProbability[]> {
 export async function fetchMarket(
   id: number
 ): Promise<MarketWithProbability | null> {
-  if (API_URL) {
+  if (API_BASE) {
     try {
-      const res = await fetch(`${API_URL}/markets/${id}`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE}/markets/${id}`, { cache: "no-store" });
       if (res.ok) {
         const m = (await res.json()) as Market & {
           probability: { yesPct?: number; noPct?: number; yes?: number; no?: number; totalPool?: number };
@@ -182,9 +193,9 @@ export async function fetchMarket(
 export async function fetchOracleConsensus(
   assetSymbol: string
 ): Promise<OracleConsensus> {
-  if (API_URL) {
+  if (API_BASE) {
     try {
-      const res = await fetch(`${API_URL}/oracles/${assetSymbol}`, {
+      const res = await fetch(`${API_BASE}/oracles/${assetSymbol}`, {
         cache: "no-store",
       });
       if (res.ok) return res.json();
@@ -199,9 +210,9 @@ export async function simulateOracleDeviation(
   assetSymbol: string,
   multiplier: number
 ): Promise<OracleConsensus> {
-  if (API_URL) {
+  if (API_BASE) {
     try {
-      const res = await fetch(`${API_URL}/oracles/simulate-deviation`, {
+      const res = await fetch(`${API_BASE}/oracles/simulate-deviation`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ assetSymbol, multiplier }),
