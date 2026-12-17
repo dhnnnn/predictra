@@ -6,6 +6,7 @@ import type { MarketWithProbability } from "@/lib/api";
 import { MarketCard } from "@/components/MarketCard";
 import { Reveal } from "@/components/Reveal";
 import { CreateMarketModal } from "@/components/CreateMarketModal";
+import { EventsSection } from "@/components/EventsSection";
 import { useWallet } from "@/components/WalletProvider";
 
 const CATEGORIES: Array<"All" | MarketCategory> = [
@@ -129,6 +130,18 @@ export function MarketsClient({
           </Reveal>
         ))}
       </section>
+
+      <Reveal>
+        <div>
+          <h2 className="h2" style={{ marginBottom: "0.15rem" }}>
+            Event Markets
+          </h2>
+          <p className="muted" style={{ margin: 0, fontSize: "0.9rem", marginBottom: "1.25rem" }}>
+            Polymarket-style: any yes/no question, resolved by its creator.
+          </p>
+        </div>
+      </Reveal>
+      <EventsSection walletAddress={address} onConnectNeeded={() => void connect()} />
 
       <CreateMarketModal
         open={createOpen}

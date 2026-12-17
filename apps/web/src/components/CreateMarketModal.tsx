@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createMarketOnChain } from "@/lib/transactions";
-import { marketSlug } from "@/lib/slug";
+import { createMarketOnChain, createEventMarketOnChain } from "@/lib/transactions";
 
 const ASSET_PRESETS = [
   { symbol: "XLM", label: "Stellar Lumens (XLM)" },
@@ -30,10 +29,9 @@ const inputStyle = {
 } as const;
 
 /**
- * Anyone can create a market: pick an asset, strike price and end time.
- * The create_market call is a real on-chain transaction signed by the
- * user's wallet — the contract enforces end time in the future and
- * allocates the next market id.
+ * Two market kinds, both real on-chain transactions:
+ * - Price market: asset + strike, settled by the 3-oracle median.
+ * - Event market (Polymarket style): any yes/no question, creator resolves.
  */
 export function CreateMarketModal({
   open,
@@ -47,18 +45,18 @@ export function CreateMarketModal({
   onConnectNeeded: () => void;
 }) {
   const router = useRouter();
+  const [mode, setMode] = useState<"price" | "event">("price");
   const [assetSymbol, setAssetSymbol] = useState("XLM");
   const [customAsset, setCustomAsset] = useState("");
   const [strikePrice, setStrikePrice] = useState("");
+  const [question, setQuestion] = useState("");
   const [durationHours, setDurationHours] = useState<number>(72);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [newMarketId, setNewMarketId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) {
       setNotice(null);
-      setNewMarketId(null);
       setBusy(false);
     }
   }, [open]);
@@ -72,15 +70,42 @@ export function CreateMarketModal({
       onConnectNeeded();
       return;
     }
-    const strike = Number(strikePrice);
-    if (!Number.isFinite(strike) || strike <= 0) {
-      setNotice("❌ Enter a valid strike price.");
-      return;
-    }
     setBusy(true);
-    setNotice("Building create_market transaction…");
     try {
       const endTime = Math.floor(Date.now() / 1000) + durationHours * 3600;
+
+      if (mode === "event") {
+        if (question.trim().length < 5) {
+          setNotice("❌ Question must be at least 5 characters.");
+          setBusy(false);
+          return;
+        }
+        setNotice("Building create_event_market transaction…");
+        const result = await createEventMarketOnChain({
+          sourceAddress: walletAddress,
+          question: question.trim(),
+          endTime,
+        });
+        if (result.status === "SUCCESS") {
+          setNotice("✅ Event market created on-chain! Refreshing…");
+          setTimeout(() => {
+            onClose();
+            router.push("/markets");
+            router.refresh();
+          }, 4000);
+        } else {
+          setNotice(`⏳ Submitted — status ${result.status}.`);
+        }
+        return;
+      }
+
+      const strike = Number(strikePrice);
+      if (!Number.isFinite(strike) || strike <= 0) {
+        setNotice("❌ Enter a valid strike price.");
+        setBusy(false);
+        return;
+      }
+      setNotice("Building create_market transaction…");
       const result = await createMarketOnChain({
         sourceAddress: walletAddress,
         assetSymbol: symbol,
@@ -88,20 +113,14 @@ export function CreateMarketModal({
         endTime,
       });
       if (result.status === "SUCCESS") {
-        setNewMarketId(null); // id assigned on-chain; markets list refreshes
-        setNotice(
-          "✅ Market created on-chain! Refreshing the markets list…"
-        );
-        // Give the indexer a moment, then refresh list & go to markets page
+        setNotice("✅ Market created on-chain! Refreshing…");
         setTimeout(() => {
           onClose();
           router.push("/markets");
           router.refresh();
         }, 4000);
       } else {
-        setNotice(
-          `⏳ Submitted (${result.hash.slice(0, 8)}…) — status ${result.status}.`
-        );
+        setNotice(`⏳ Submitted — status ${result.status}.`);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Create failed.";
@@ -167,59 +186,104 @@ export function CreateMarketModal({
             ✕
           </button>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-          Anyone can create a hedging market. It becomes a real on-chain pool:
-          Will <strong>{symbol || "…"}</strong> be above the strike at market
-          end? The median of three oracles settles it.
-        </p>
 
-        <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
-          <span style={{ fontSize: "0.85rem" }}>Asset</span>
-          <select
-            style={inputStyle}
-            value={assetSymbol}
-            onChange={(e) => {
-              setAssetSymbol(e.target.value);
-              setCustomAsset("");
-            }}
+        <div className="seg" role="tablist" aria-label="Market kind">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "price"}
+            className={`seg-btn ${mode === "price" ? "active" : ""}`}
+            onClick={() => setMode("price")}
             disabled={busy}
           >
-            {ASSET_PRESETS.map((a) => (
-              <option key={a.symbol} value={a.symbol}>
-                {a.label}
-              </option>
-            ))}
-            <option value="">Custom…</option>
-          </select>
-        </label>
-
-        {!assetSymbol || customAsset ? (
-          <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
-            <span style={{ fontSize: "0.85rem" }}>Custom asset symbol</span>
-            <input
-              style={inputStyle}
-              value={customAsset}
-              onChange={(e) => setCustomAsset(e.target.value.toUpperCase())}
-              placeholder="e.g. SOL"
-              maxLength={12}
-              disabled={busy}
-            />
-          </label>
-        ) : null}
-
-        <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
-          <span style={{ fontSize: "0.85rem" }}>
-            Strike price (USD) — market resolves YES if price &gt; strike
-          </span>
-          <input
-            style={inputStyle}
-            value={strikePrice}
-            onChange={(e) => setStrikePrice(e.target.value)}
-            placeholder="e.g. 0.20"
-            inputMode="decimal"
+            📈 Price market
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "event"}
+            className={`seg-btn ${mode === "event" ? "active" : ""}`}
+            onClick={() => setMode("event")}
             disabled={busy}
-          />
-        </label>
+          >
+            🗳️ Event (any question)
+          </button>
+        </div>
+
+        {mode === "price" ? (
+          <>
+            <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+              Will <strong>{symbol || "…"}</strong> be above the strike at
+              market end? Settled by the median of three oracles.
+            </p>
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+              <span style={{ fontSize: "0.85rem" }}>Asset</span>
+              <select
+                style={inputStyle}
+                value={assetSymbol}
+                onChange={(e) => {
+                  setAssetSymbol(e.target.value);
+                  setCustomAsset("");
+                }}
+                disabled={busy}
+              >
+                {ASSET_PRESETS.map((a) => (
+                  <option key={a.symbol} value={a.symbol}>
+                    {a.label}
+                  </option>
+                ))}
+                <option value="">Custom…</option>
+              </select>
+            </label>
+            {!assetSymbol || customAsset ? (
+              <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                <span style={{ fontSize: "0.85rem" }}>Custom asset symbol</span>
+                <input
+                  style={inputStyle}
+                  value={customAsset}
+                  onChange={(e) => setCustomAsset(e.target.value.toUpperCase())}
+                  placeholder="e.g. SOL"
+                  maxLength={12}
+                  disabled={busy}
+                />
+              </label>
+            ) : null}
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+              <span style={{ fontSize: "0.85rem" }}>
+                Strike price (USD) — resolves YES if price &gt; strike
+              </span>
+              <input
+                style={inputStyle}
+                value={strikePrice}
+                onChange={(e) => setStrikePrice(e.target.value)}
+                placeholder="e.g. 0.20"
+                inputMode="decimal"
+                disabled={busy}
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+              Polymarket-style: ask any yes/no question. <strong>You</strong>{" "}
+              resolve it after the end time — the pool pays YES or NO winners
+              proportionally.
+            </p>
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+              <span style={{ fontSize: "0.85rem" }}>
+                Question (max 200 chars)
+              </span>
+              <textarea
+                style={{ ...inputStyle, minHeight: "70px", resize: "vertical" }}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="e.g. Will the policy pass before 2027?"
+                maxLength={200}
+                disabled={busy}
+              />
+            </label>
+          </>
+        )}
 
         <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
           <span style={{ fontSize: "0.85rem" }}>Ends in</span>
@@ -250,12 +314,14 @@ export function CreateMarketModal({
           type="button"
           className="btn btn-primary"
           onClick={() => void handleSubmit()}
-          disabled={busy || !strikePrice || (!customAsset && !assetSymbol)}
+          disabled={busy || (mode === "price" ? !strikePrice : question.trim().length < 5)}
         >
           {busy
             ? "Signing…"
             : walletAddress
-              ? "Create Market (on-chain)"
+              ? mode === "price"
+                ? "Create Market (on-chain)"
+                : "Create Event Market (on-chain)"
               : "Connect Wallet to Create"}
         </button>
       </div>

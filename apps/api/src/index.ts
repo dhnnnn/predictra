@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { healthRoutes } from "./routes/health";
 import { marketRoutes } from "./routes/markets";
+import { eventRoutes } from "./routes/events";
 import { oracleRoutes } from "./routes/oracles";
 import { portfolioRoutes } from "./routes/portfolio";
 import { txRoutes } from "./routes/tx";
@@ -32,6 +33,7 @@ export const app = new Elysia({ aot: false })
   })
   .use(healthRoutes)
   .use(marketRoutes)
+  .use(eventRoutes)
   .use(oracleRoutes)
   .use(portfolioRoutes)
   .use(txRoutes)
@@ -57,7 +59,10 @@ export default isWorkers
   ? {
       async fetch(
         request: Request,
-        env: Record<string, string | undefined> & { STATE?: KVNamespace },
+        env: Record<string, string | undefined> & {
+          STATE?: KVNamespace;
+          INDEXER?: Fetcher;
+        },
       ): Promise<Response> {
         // Map Workers vars/secrets onto process.env so config/env.ts works
         // unchanged in both runtimes.
@@ -69,6 +74,9 @@ export default isWorkers
         // Expose the KV binding for snapshot reads (routes/markets.ts).
         (globalThis as { __STATE_KV__?: KVNamespace }).__STATE_KV__ =
           env.STATE ?? undefined;
+        // Expose the indexer service binding (routes/markets.ts snapshot).
+        (globalThis as { __INDEXER__?: Fetcher }).__INDEXER__ =
+          env.INDEXER ?? undefined;
         return app.fetch(request);
       },
     }
