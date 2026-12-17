@@ -214,3 +214,55 @@ export async function buyEventPositionOnChain(params: {
   });
   return submitSignedXdr(signedTxXdr);
 }
+
+/** Sell (exit) part or all of a position on a price market before it ends. */
+export async function sellPositionOnChain(params: {
+  sourceAddress: string;
+  marketId: number;
+  isYes: boolean;
+  amount: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-sell", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}
+
+/** Sell (exit) part or all of a position on an event market before it ends. */
+export async function sellEventPositionOnChain(params: {
+  sourceAddress: string;
+  eventId: number;
+  isYes: boolean;
+  amount: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-sell-event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}

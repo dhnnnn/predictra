@@ -98,6 +98,46 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
     }
   )
   .post(
+    "/build-sell",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const sorobanClient = await getSorobanClient();
+      const xdr = await sorobanClient.buildSellPositionTx(body);
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        marketId: t.Number(),
+        isYes: t.Boolean(),
+        amount: t.Number(),
+      }),
+    }
+  )
+  .post(
+    "/build-sell-event",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const sorobanClient = await getSorobanClient();
+      const xdr = await sorobanClient.buildSellEventPositionTx(body);
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        eventId: t.Number(),
+        isYes: t.Boolean(),
+        amount: t.Number(),
+      }),
+    }
+  )
+  .post(
     "/build-resolve",
     async ({ body, set }) => {
       if (!env.marketContractId) {

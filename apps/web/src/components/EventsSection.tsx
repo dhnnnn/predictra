@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buyEventPositionOnChain } from "@/lib/transactions";
+import { buyEventPositionOnChain, sellEventPositionOnChain } from "@/lib/transactions";
 import { Reveal } from "@/components/Reveal";
 
 interface EventMarket {
@@ -29,7 +29,35 @@ export function EventsSection({ walletAddress, onConnectNeeded }: {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [sellAmounts, setSellAmounts] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [myStakes, setMyStakes] = useState<Record<number, { yes: number; no: number }>>({});
+
+  // Track our own stakes locally from successful buys/sells this session,
+  // seeded from the on-chain position view when the wallet is connected.
+  useEffect(() => {
+    if (!walletAddress || events.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      events.map((e) =>
+        fetch(`/api/events/${e.id}/position?address=${walletAddress}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      )
+    ).then((rows) => {
+      if (cancelled) return;
+      const next: Record<number, { yes: number; no: number }> = {};
+      rows.forEach((row, i) => {
+        if (row && events[i]) {
+          next[events[i].id] = { yes: Number(row.yesAmount) || 0, no: Number(row.noAmount) || 0 };
+        }
+      });
+      setMyStakes((prev) => ({ ...prev, ...next }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [walletAddress, events.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,6 +80,52 @@ export function EventsSection({ walletAddress, onConnectNeeded }: {
       clearInterval(t);
     };
   }, []);
+
+  const handleSell = async (event: EventMarket, isYes: boolean) => {
+    if (!walletAddress) {
+      onConnectNeeded();
+      return;
+    }
+    const amount = Number(sellAmounts[event.id] ?? "");
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setNotice("❌ Enter an amount to sell.");
+      return;
+    }
+    setBusyId(event.id);
+    setNotice(null);
+    try {
+      const result = await sellEventPositionOnChain({
+        sourceAddress: walletAddress,
+        eventId: event.id,
+        isYes,
+        amount,
+      });
+      if (result.status === "SUCCESS") {
+        setMyStakes((prev) => ({
+          ...prev,
+          [event.id]: {
+            yes: (prev[event.id]?.yes ?? 0) - (isYes ? amount : 0),
+            no: (prev[event.id]?.no ?? 0) - (!isYes ? amount : 0),
+          },
+        }));
+        setNotice(`✅ Exited ${amount} USDC — principal back on-chain.`);
+        setSellAmounts((m) => ({ ...m, [event.id]: "" }));
+        setTimeout(() => router.refresh(), 5000);
+      } else {
+        setNotice(`⏳ Submitted — status ${result.status}.`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sell failed.";
+      const lower = msg.toLowerCase();
+      setNotice(
+        lower.includes("reject") || lower.includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleBuy = async (event: EventMarket, isYes: boolean) => {
     if (!walletAddress) {
@@ -172,43 +246,92 @@ export function EventsSection({ walletAddress, onConnectNeeded }: {
                 </div>
               </div>
               {!ended && (
-                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="USDC"
-                    value={amounts[event.id] ?? ""}
-                    onChange={(e) =>
-                      setAmounts((m) => ({ ...m, [event.id]: e.target.value }))
-                    }
-                    className="mono"
-                    style={{
-                      width: "90px",
-                      padding: "0.5rem 0.6rem",
-                      borderRadius: "var(--radius-sm)",
-                      border: "1px solid var(--line-strong)",
-                      background: "var(--paper)",
-                      fontSize: "0.9rem",
-                      color: "var(--ink)",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={busyId === event.id}
-                    onClick={() => void handleBuy(event, true)}
-                  >
-                    {busyId === event.id ? "…" : "Buy YES"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={busyId === event.id}
-                    onClick={() => void handleBuy(event, false)}
-                  >
-                    {busyId === event.id ? "…" : "Buy NO"}
-                  </button>
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="USDC"
+                      value={amounts[event.id] ?? ""}
+                      onChange={(e) =>
+                        setAmounts((m) => ({ ...m, [event.id]: e.target.value }))
+                      }
+                      className="mono"
+                      style={{
+                        width: "90px",
+                        padding: "0.5rem 0.6rem",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid var(--line-strong)",
+                        background: "var(--paper)",
+                        fontSize: "0.9rem",
+                        color: "var(--ink)",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busyId === event.id}
+                      onClick={() => void handleBuy(event, true)}
+                    >
+                      {busyId === event.id ? "…" : "Buy YES"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busyId === event.id}
+                      onClick={() => void handleBuy(event, false)}
+                    >
+                      {busyId === event.id ? "…" : "Buy NO"}
+                    </button>
+                  </div>
+                  {(myStakes[event.id]?.yes ?? 0) > 0 || (myStakes[event.id]?.no ?? 0) > 0 ? (
+                    <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                      <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                        Your stake: {myStakes[event.id]?.yes ?? 0} YES / {myStakes[event.id]?.no ?? 0} NO
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="Sell amt"
+                        value={sellAmounts[event.id] ?? ""}
+                        onChange={(e) =>
+                          setSellAmounts((m) => ({ ...m, [event.id]: e.target.value }))
+                        }
+                        className="mono"
+                        style={{
+                          width: "90px",
+                          padding: "0.5rem 0.6rem",
+                          borderRadius: "var(--radius-sm)",
+                          border: "1px solid var(--line-strong)",
+                          background: "var(--paper)",
+                          fontSize: "0.9rem",
+                          color: "var(--ink)",
+                        }}
+                      />
+                      {(myStakes[event.id]?.yes ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busyId === event.id}
+                          onClick={() => void handleSell(event, true)}
+                        >
+                          {busyId === event.id ? "…" : "Sell YES"}
+                        </button>
+                      )}
+                      {(myStakes[event.id]?.no ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busyId === event.id}
+                          onClick={() => void handleSell(event, false)}
+                        >
+                          {busyId === event.id ? "…" : "Sell NO"}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>

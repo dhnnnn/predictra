@@ -1,5 +1,5 @@
-import { Elysia } from "elysia";
-
+import { Elysia, t } from "elysia";
+import { getSorobanClient } from "../services/soroban";
 /**
  * Event markets (Polymarket-style free-form questions) come straight from
  * the indexer snapshot KV — same pattern as marketRoutes but for events.
@@ -40,7 +40,32 @@ async function kvEvents(): Promise<
   }
 }
 
-export const eventRoutes = new Elysia({ prefix: "/events" }).get("/", async () => {
-  const events = await kvEvents();
-  return events ?? [];
-});
+export const eventRoutes = new Elysia({ prefix: "/events" })
+  .get("/", async () => {
+    const events = await kvEvents();
+    return events ?? [];
+  })
+  .get(
+    "/:id/position",
+    async ({ params, query, set }) => {
+      const address = query.address;
+      if (!address || !/^G[A-Z2-7]{55}$/.test(address)) {
+        set.status = 400;
+        return { error: "Invalid address" };
+      }
+      const sorobanClient = await getSorobanClient();
+      const position = await sorobanClient
+        .getPosition(Number(params.id), address)
+        .catch(() => null);
+      if (!position) {
+        return { yesAmount: 0, noAmount: 0, claimed: false };
+      }
+      return position;
+    },
+    {
+      query: t.Object({ address: t.String() }),
+      params: t.Object({ id: t.Numeric() }),
+    }
+  );
+
+

@@ -415,6 +415,112 @@ impl PredictraMarket {
         env.storage().persistent().get(&DataKey::Event(id))
     }
 
+    /// Exit anytime (Polymarket-style liquidity exit): sell part or all of a
+    /// YES/NO position on a price market back to the pool before the market
+    /// ends. The seller gets their principal back (a conservative par exit —
+    /// they give up upside in exchange for liquidity). Solvency is trivial:
+    /// the contract always holds exactly total_yes + total_no, and removing
+    /// stake at par leaves remaining winners with a strictly better payout
+    /// ratio ((Y-s+N)/(Y-s) > (Y+N)/Y), so this cannot be drained.
+    pub fn sell_position(
+        env: Env,
+        seller: Address,
+        market_id: u64,
+        is_yes: bool,
+        amount: i128,
+    ) -> i128 {
+        seller.require_auth();
+        if amount <= 0 {
+            panic!("amount must be positive");
+        }
+        let mut market = Self::get_market(&env, market_id);
+        if market.status != MarketStatus::Open {
+            panic!("market is not open");
+        }
+        if env.ledger().timestamp() >= market.end_time {
+            panic!("market has ended");
+        }
+
+        let mut position = Self::get_position(&env, market_id, &seller);
+        let stake = if is_yes {
+            position.yes_amount
+        } else {
+            position.no_amount
+        };
+        if amount > stake {
+            panic!("amount exceeds position");
+        }
+
+        if is_yes {
+            market.total_yes -= amount;
+            position.yes_amount -= amount;
+        } else {
+            market.total_no -= amount;
+            position.no_amount -= amount;
+        }
+        Self::save_market(&env, &market);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(market_id, seller.clone()), &position);
+
+        let token = Self::token_client(&env);
+        token.transfer(&env.current_contract_address(), &seller, &amount);
+        env.events()
+            .publish(("position_sold", market_id), (seller, is_yes, amount));
+        amount
+    }
+
+    /// Exit anytime on an event market (same mechanics as sell_position).
+    pub fn sell_event_position(
+        env: Env,
+        seller: Address,
+        event_id: u64,
+        is_yes: bool,
+        amount: i128,
+    ) -> i128 {
+        seller.require_auth();
+        if amount <= 0 {
+            panic!("amount must be positive");
+        }
+        let mut event = Self::get_event(&env, event_id);
+        if event.status != MarketStatus::Open {
+            panic!("market is not open");
+        }
+        if env.ledger().timestamp() >= event.end_time {
+            panic!("market has ended");
+        }
+
+        let mut position = Self::get_position(&env, event_id, &seller);
+        let stake = if is_yes {
+            position.yes_amount
+        } else {
+            position.no_amount
+        };
+        if amount > stake {
+            panic!("amount exceeds position");
+        }
+
+        if is_yes {
+            event.total_yes -= amount;
+            position.yes_amount -= amount;
+        } else {
+            event.total_no -= amount;
+            position.no_amount -= amount;
+        }
+        env.storage().persistent().set(&DataKey::Event(event_id), &event);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(event_id, seller.clone()), &position);
+
+        let token = Self::token_client(&env);
+        token.transfer(&env.current_contract_address(), &seller, &amount);
+        env.events().publish(
+            ("event_position_sold", event_id),
+            (seller, is_yes, amount),
+        );
+        amount
+    }
+
     pub fn get_event_count(env: Env) -> u64 {
         env.storage().instance().get(&DataKey::EventCount).unwrap_or(0)
     }
@@ -810,5 +916,62 @@ mod test {
         let spread = s.client.compute_spread_bps(&vec![&s.env, 1_640_000, 1_650_000, 1_660_000]);
         // (1_660_000 - 1_640_000) * 10_000 / 1_650_000 ≈ 121 bps
         assert_eq!(spread, 121);
+    }
+
+    #[test]
+    fn test_sell_position_exit_anytime() {
+        let s = setup();
+        let market_id = open_market(&s);
+
+        // Alice buys YES 100, Bob buys NO 50 -> pool 150, contract holds 150
+        s.client.buy_position(&s.alice, &market_id, &true, &100);
+        s.client.buy_position(&s.bob, &market_id, &false, &50);
+
+        // Alice exits half her YES position before end: gets principal back
+        let got = s.client.sell_position(&s.alice, &market_id, &true, &40);
+        assert_eq!(got, 40);
+
+        let market = s.client.get_market_view(&market_id).unwrap();
+        assert_eq!(market.total_yes, 60);
+        assert_eq!(market.total_no, 50);
+        assert_eq!(s.token.balance(&s.alice), 10_000 - 100 + 40);
+
+        // Oversell must fail
+        let res = s.client.try_sell_position(&s.alice, &market_id, &true, &100);
+        assert!(res.is_err());
+
+        // Bob exits all his NO
+        let got2 = s.client.sell_position(&s.bob, &market_id, &false, &50);
+        assert_eq!(got2, 50);
+        let market2 = s.client.get_market_view(&market_id).unwrap();
+        assert_eq!(market2.total_no, 0);
+
+        // Resolve with YES; alice still has 60 YES -> pool 60, she takes all
+        s.env.ledger().with_mut(|l| l.timestamp = 10_500);
+        s.client.resolve(
+            &s.admin,
+            &market_id,
+            &vec![&s.env, 1_640_000, 1_650_000, 1_660_000],
+        );
+        let payout = s.client.claim(&s.alice, &market_id);
+        assert_eq!(payout, 60);
+        assert_eq!(s.token.balance(&s.alice), 10_000 - 100 + 40 + 60);
+    }
+
+    #[test]
+    fn test_sell_event_position_exit_anytime() {
+        let s = setup();
+        let event_id = s
+            .client
+            .create_event_market(&s.alice, &soroban_sdk::String::from_str(&s.env, "Will it happen?"), &10_000);
+
+        s.client.buy_event_position(&s.alice, &event_id, &true, &100);
+        s.client.buy_event_position(&s.bob, &event_id, &false, &50);
+
+        let got = s.client.sell_event_position(&s.alice, &event_id, &true, &100);
+        assert_eq!(got, 100);
+        let event = s.client.get_event_view(&event_id).unwrap();
+        assert_eq!(event.total_yes, 0);
+        assert_eq!(s.token.balance(&s.alice), 10_000);
     }
 }
