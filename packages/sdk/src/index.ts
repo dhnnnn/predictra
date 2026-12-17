@@ -246,7 +246,28 @@ export class PredictraClient {
     const sent = await this.server.sendTransaction(tx);
 
     if (sent.status === "ERROR") {
-      throw new Error("Transaction submission failed");
+      // Surface the real RPC result codes — swallowing them made submit
+      // failures undiagnosable (HTTP 500 with no reason).
+      let code = "unknown";
+      try {
+        const errResult = (
+          sent as unknown as {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            errorResult: any;
+          }
+        ).errorResult;
+        const res = errResult.result();
+        code = res.switch().name; // txSuccess | txFailed | txFeeBump...
+        if (code !== "txSuccess") {
+          const detail = res.value();
+          if (detail && typeof detail.switch === "function") {
+            code = `${code}:${detail.switch().name}`; // e.g. txFailed:txNoAuth
+          }
+        }
+      } catch {
+        // keep "unknown"
+      }
+      throw new Error(`Transaction submission failed (${code})`);
     }
 
     let attempts = 0;
