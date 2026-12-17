@@ -97,3 +97,31 @@ export async function claimOnChain(params: {
   });
   return submitSignedXdr(signedTxXdr);
 }
+
+/**
+ * One-click USDC trustline creation (change_trust) — wallet signs, done.
+ * Needed because Freighter's asset search only lists verified mainnet
+ * assets; a Testnet SAC trustline can't be added from the UI search.
+ */
+export async function createUsdcTrustline(sourceAddress: string): Promise<{
+  hash: string;
+  status: string;
+}> {
+  const buildRes = await fetch("/api/trustline/build-usdc", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sourceAddress }),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}

@@ -16,6 +16,7 @@
         "@elysiajs/cors": "^1.2.0",
         "@predictra/sdk": "workspace:*",
         "@predictra/shared": "workspace:*",
+        "@stellar/stellar-sdk": "^13.0.0",
         "elysia": "^1.2.0",
       },
       "devDependencies": {
