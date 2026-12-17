@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   STELLAR_CONFIG,
@@ -12,7 +12,7 @@ import {
   simulateOracleDeviation,
   type MarketWithProbability,
 } from "@/lib/api";
-import { buyPositionOnChain, claimOnChain } from "@/lib/transactions";
+import { buyPositionOnChain, claimOnChain, createUsdcTrustline } from "@/lib/transactions";
 import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
 
@@ -31,6 +31,64 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
   const [txNotice, setTxNotice] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [trustlineSet, setTrustlineSet] = useState<boolean | null>(null);
+
+  // Check whether the connected wallet already has a USDC trustline, via
+  // Horizon (public read, no auth needed). null = unknown/not checked.
+  useEffect(() => {
+    if (!address) {
+      setTrustlineSet(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(
+      `https://horizon-testnet.stellar.org/accounts/${address}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((acct: { balances?: Array<{ asset_code?: string; asset_issuer?: string }> } | null) => {
+        if (cancelled) return;
+        const hasUsdc = (acct?.balances ?? []).some(
+          (b) =>
+            b.asset_code === "USDC" &&
+            b.asset_issuer ===
+              "GADMJ2H6ASNRPWLV7KG3S7HDRSV5SLGL27RBPXR6EDOHPG4UOSKMDIDQ"
+        );
+        setTrustlineSet(hasUsdc);
+      })
+      .catch(() => {
+        if (!cancelled) setTrustlineSet(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  // Create the USDC trustline with one wallet signature (Freighter's asset
+  // search only lists verified mainnet assets, so testnet needs this path).
+  const handleCreateTrustline = async () => {
+    if (!address || busy) return;
+    setBusy(true);
+    setTxNotice("Building trustline transaction…");
+    try {
+      const result = await createUsdcTrustline(address);
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setTrustlineSet(true);
+        setTxNotice("✅ USDC trustline created — you can now buy positions.");
+      } else {
+        setTxNotice(`⏳ Trustline submitted (${result.hash.slice(0, 8)}…) — confirming.`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Trustline failed.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const prob = computeImpliedProbability(market.totalYes, market.totalNo);
   const totalPool = market.totalYes + market.totalNo;
@@ -459,6 +517,30 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
               </div>
             </div>
 
+            {address && trustlineSet === false && (
+              <div
+                className="card-soft"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.5rem",
+                  borderColor: "var(--line-strong)",
+                }}
+              >
+                <span style={{ fontSize: "0.85rem" }}>
+                  ⚠️ Your wallet has no USDC trustline yet — required before
+                  buying.
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={handleCreateTrustline}
+                >
+                  {busy ? "Signing…" : "Create USDC Trustline (1 click)"}
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className="btn btn-primary"

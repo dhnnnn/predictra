@@ -5,6 +5,7 @@ import { marketRoutes } from "./routes/markets";
 import { oracleRoutes } from "./routes/oracles";
 import { portfolioRoutes } from "./routes/portfolio";
 import { txRoutes } from "./routes/tx";
+import { trustlineRoutes } from "./routes/trustline";
 import { apiKeyMatches, isPublicPath, unauthorized } from "./security/api-key";
 import { rateLimit } from "./security/rate-limit";
 
@@ -33,7 +34,8 @@ export const app = new Elysia({ aot: false })
   .use(marketRoutes)
   .use(oracleRoutes)
   .use(portfolioRoutes)
-  .use(txRoutes);
+  .use(txRoutes)
+  .use(trustlineRoutes);
 
 // Cloudflare Workers expose WebSocketPair; Bun/Node do not. Same detection
 // pattern as SplitPay's API.
