@@ -12,6 +12,8 @@ import {
   simulateOracleDeviation,
   type MarketWithProbability,
 } from "@/lib/api";
+import { buyPositionOnChain, claimOnChain } from "@/lib/transactions";
+import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
 
 interface Props {
@@ -20,12 +22,14 @@ interface Props {
 }
 
 export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
+  const { address, connect } = useWallet();
   const [market, setMarket] = useState(initialMarket);
   const [oracle, setOracle] = useState(initialOracle);
   const [side, setSide] = useState<"YES" | "NO">("YES");
   const [amount, setAmount] = useState("10");
   const [userPosition, setUserPosition] = useState({ yes: 0, no: 0, claimed: false });
   const [txNotice, setTxNotice] = useState<string | null>(null);
+  const [txHash, setTxHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const prob = computeImpliedProbability(market.totalYes, market.totalNo);
@@ -40,21 +44,59 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
     return winPool > 0 ? (parsedAmount * (newYes + newNo)) / winPool : 0;
   })();
 
-  const handleBuy = () => {
-    if (parsedAmount <= 0 || market.status !== "Open") return;
-    setMarket((prev) => ({
-      ...prev,
-      totalYes: prev.totalYes + (side === "YES" ? parsedAmount : 0),
-      totalNo: prev.totalNo + (side === "NO" ? parsedAmount : 0),
-    }));
-    setUserPosition((prev) => ({
-      ...prev,
-      yes: prev.yes + (side === "YES" ? parsedAmount : 0),
-      no: prev.no + (side === "NO" ? parsedAmount : 0),
-    }));
-    setTxNotice(
-      `Bought ${parsedAmount} USDC ${side} position (demo pool updated).`
-    );
+  const handleBuy = async () => {
+    if (parsedAmount <= 0 || market.status !== "Open" || busy) return;
+    // Wallet must be connected: the buy is a REAL on-chain transaction that
+    // the user signs in their own wallet (real USDC leaves their balance).
+    if (!address) {
+      setTxNotice("Connect your wallet first — buying moves real USDC on-chain.");
+      return;
+    }
+    setBusy(true);
+    setTxNotice("Building transaction…");
+    setTxHash(null);
+    try {
+      const result = await buyPositionOnChain({
+        sourceAddress: address,
+        marketId: market.id,
+        isYes: side === "YES",
+        amount: parsedAmount,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        // Only touch local state AFTER on-chain confirmation.
+        setMarket((prev) => ({
+          ...prev,
+          totalYes: prev.totalYes + (side === "YES" ? parsedAmount : 0),
+          totalNo: prev.totalNo + (side === "NO" ? parsedAmount : 0),
+        }));
+        setUserPosition((prev) => ({
+          ...prev,
+          yes: prev.yes + (side === "YES" ? parsedAmount : 0),
+          no: prev.no + (side === "NO" ? parsedAmount : 0),
+        }));
+        setTxNotice(
+          `✅ Bought ${parsedAmount} USDC ${side} — confirmed on Stellar Testnet.`
+        );
+      } else if (result.status === "PENDING") {
+        setTxNotice(
+          `⏳ Transaction submitted (${result.hash.slice(0, 8)}…) — still confirming.`
+        );
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Transaction did not complete.";
+      // Wallet popup closed / rejected is a normal user action, not an error.
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSimulateDeviation = async (multiplier: number) => {
@@ -106,10 +148,37 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
     );
   };
 
-  const handleClaim = () => {
-    if (market.status !== "Resolved" || userPosition.claimed) return;
-    setUserPosition((prev) => ({ ...prev, claimed: true }));
-    setTxNotice("Payout claimed from parimutuel pool.");
+  const handleClaim = async () => {
+    if (market.status !== "Resolved" || userPosition.claimed || busy) return;
+    if (!address) {
+      setTxNotice("Connect your wallet first to claim your payout on-chain.");
+      return;
+    }
+    setBusy(true);
+    setTxNotice("Building claim transaction…");
+    try {
+      const result = await claimOnChain({
+        sourceAddress: address,
+        marketId: market.id,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setUserPosition((prev) => ({ ...prev, claimed: true }));
+        setTxNotice("✅ Payout claimed from parimutuel pool — confirmed on-chain.");
+      } else {
+        setTxNotice(`⏳ Claim submitted (${result.hash.slice(0, 8)}…) — confirming.`);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Claim did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const spreadPct = Math.min(100, (oracle.spreadBps / 1000) * 100);
@@ -393,11 +462,37 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={market.status !== "Open" || parsedAmount <= 0}
-              onClick={handleBuy}
+              disabled={
+                market.status !== "Open" ||
+                parsedAmount <= 0 ||
+                busy ||
+                (!address && busy)
+              }
+              onClick={address ? handleBuy : connect}
             >
-              Buy {side} Position
+              {busy
+                ? "Confirming in wallet…"
+                : address
+                  ? `Buy ${side} Position (on-chain)`
+                  : "Connect Wallet to Buy"}
             </button>
+            {!address && (
+              <p className="muted" style={{ fontSize: "0.78rem", margin: 0 }}>
+                Buying is a real Stellar transaction — your wallet will ask you
+                to approve and sign it, and USDC leaves your balance on-chain.
+              </p>
+            )}
+            {txHash && (
+              <a
+                href={`https://stellar.expert/explorer/testnet/tx/${txHash}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mono"
+                style={{ fontSize: "0.78rem", wordBreak: "break-all" }}
+              >
+                View transaction {txHash.slice(0, 10)}… ↗
+              </a>
+            )}
 
             <div
               style={{
@@ -427,8 +522,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
               </button>
             </div>
 
-            {txNotice && <div className="note mono">{txNotice}</div>}
-          </aside>
+            {txNotice && <div className="note mono">{txNotice}</div>}          </aside>
         </Reveal>
       </div>
     </div>
