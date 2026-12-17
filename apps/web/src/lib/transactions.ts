@@ -125,3 +125,37 @@ export async function createUsdcTrustline(sourceAddress: string): Promise<{
   });
   return submitSignedXdr(signedTxXdr);
 }
+
+export interface CreateMarketParams {
+  sourceAddress: string;
+  assetSymbol: string;
+  strikePrice: number;
+  endTime: number;
+}
+
+/**
+ * Create a new market on-chain — anyone with a wallet can create one.
+ * The wallet signs a real create_market invocation; the new market id is
+ * derived from the returned tx hash by re-reading market count client-side.
+ */
+export async function createMarketOnChain(
+  params: CreateMarketParams
+): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-create", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}

@@ -88,16 +88,17 @@ export function Hero({ marketCount }: { marketCount: number }) {
             No trusted feed, no manual settlement, no silent wrong payout.
           </p>
           <div className="row">
-            <Link className="btn btn-primary lg" href="/markets/17wdrqp">
-              Try the demo market, no wallet →
+            <Link className="btn btn-primary lg" href="/markets">
+              Browse markets →
             </Link>
             <Link className="btn lg" href="/proof">
               Inspect on-chain proof
             </Link>
           </div>
           <p className="hero3-meta">
-            Live on Stellar Testnet: market #1 resolved by the median of three
-            feeds, nobody intervened. <a href="/proof">See it on chain ↗</a>
+            Anyone can create a market — pick an asset, set a strike, and it
+            becomes a live on-chain pool.{" "}
+            <Link href="/markets">See all markets ↗</Link>
           </p>
         </div>
 
