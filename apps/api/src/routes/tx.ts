@@ -84,4 +84,18 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
         marketId: t.Number(),
       }),
     }
+  )
+  .post(
+    "/submit",
+    async ({ body }) => {
+      const sorobanClient = await getSorobanClient();
+      // submitTransaction validates the XDR, sends it to the Testnet RPC and
+      // polls getTransaction until SUCCESS/ERROR (or ~20s timeout -> PENDING).
+      return sorobanClient.submitTransaction(body.signedXdr);
+    },
+    {
+      body: t.Object({
+        signedXdr: t.String(),
+      }),
+    }
   );

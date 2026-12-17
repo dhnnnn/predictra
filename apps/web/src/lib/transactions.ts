@@ -1,0 +1,99 @@
+"use client";
+
+/**
+ * Real on-chain transaction helpers.
+ *
+ * Flow: build unsigned XDR server-side (keeps contract IDs and RPC config
+ * private), ask the user's wallet to sign (real wallet popup = real
+ * confirmation), then submit through the internal proxy and poll for the
+ * result. The UI only updates the pool after the network confirms success —
+ * no more "bought" out of nowhere.
+ */
+
+import { Networks } from "@creit.tech/stellar-wallets-kit/types";
+import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
+
+/** Submit a signed XDR via the internal proxy and wait for confirmation. */
+async function submitSignedXdr(signedXdr: string): Promise<{
+  hash: string;
+  status: string;
+}> {
+  const res = await fetch("/api/tx/submit", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ signedXdr }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Submit failed (HTTP ${res.status})`);
+  }
+  return res.json();
+}
+
+export interface BuyParams {
+  sourceAddress: string;
+  marketId: number;
+  isYes: boolean;
+  amount: number;
+}
+
+/**
+ * Full buy flow:
+ * 1. Build the unsigned buy_position XDR (server-side via proxy)
+ * 2. Wallet sign — the user sees and approves the REAL transaction
+ *    (amount, destination contract) in their wallet popup
+ * 3. Submit + wait for ledger confirmation
+ * Throws on user rejection or on-chain failure.
+ */
+export async function buyPositionOnChain(params: BuyParams): Promise<{
+  hash: string;
+  status: string;
+}> {
+  // 1. Build unsigned XDR
+  const buildRes = await fetch("/api/tx/build-buy", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+
+  // 2. Wallet sign (real confirmation popup — user can reject here)
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+
+  // 3. Submit and wait for confirmation
+  return submitSignedXdr(signedTxXdr);
+}
+
+export async function claimOnChain(params: {
+  sourceAddress: string;
+  marketId: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-claim", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}
