@@ -40,6 +40,17 @@ interface PortfolioData {
   eventPositions: EventPosition[];
 }
 
+interface CreatedEvent {
+  id: number;
+  question: string;
+  creator: string;
+  endTime: number;
+  totalYes: number;
+  totalNo: number;
+  status: string;
+  outcome: boolean | null;
+}
+
 function timeLeft(endTime: number): string {
   const secs = endTime - Math.floor(Date.now() / 1000);
   if (secs <= 0) return "ended";
@@ -87,11 +98,13 @@ function StatusPill({ status, outcome }: { status: string; outcome: boolean | nu
 export function PredictionsClient() {
   const { address, connecting, connect, disconnect } = useWallet();
   const [data, setData] = useState<PortfolioData | null>(null);
+  const [createdEvents, setCreatedEvents] = useState<CreatedEvent[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!address) {
       setData(null);
+      setCreatedEvents([]);
       return;
     }
     let cancelled = false;
@@ -117,12 +130,38 @@ export function PredictionsClient() {
     };
   }, [address]);
 
+  // Markets this wallet created (event markets store their creator on-chain).
+  useEffect(() => {
+    if (!address) {
+      setCreatedEvents([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () =>
+      fetch("/api/events", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows: CreatedEvent[]) => {
+          if (cancelled || !Array.isArray(rows)) return;
+          setCreatedEvents(rows.filter((e) => e.creator === address));
+        })
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [address]);
+
   const pricePositions = data?.positions ?? [];
   const eventPositions = data?.eventPositions ?? [];
   const totalStake =
     pricePositions.reduce((a, p) => a + p.yesAmount + p.noAmount, 0) +
     eventPositions.reduce((a, p) => a + p.yesAmount + p.noAmount, 0);
-  const hasAny = pricePositions.length > 0 || eventPositions.length > 0;
+  const hasAny =
+    pricePositions.length > 0 ||
+    eventPositions.length > 0 ||
+    createdEvents.length > 0;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
@@ -183,7 +222,7 @@ export function PredictionsClient() {
       ) : (
         <>
           <Reveal delay={60}>
-            <section className="grid-3" aria-label="Portfolio summary">
+            <section className="grid-4" aria-label="Portfolio summary">
               <div className="card">
                 <div className="kpi-label">Hedging Positions</div>
                 <div className="kpi-value">{pricePositions.length}</div>
@@ -193,6 +232,11 @@ export function PredictionsClient() {
                 <div className="kpi-label">Event Positions</div>
                 <div className="kpi-value">{eventPositions.length}</div>
                 <div className="kpi-sub">Polymarket-style questions</div>
+              </div>
+              <div className="card">
+                <div className="kpi-label">Markets Created</div>
+                <div className="kpi-value">{createdEvents.length}</div>
+                <div className="kpi-sub">You resolve these</div>
               </div>
               <div className="card">
                 <div className="kpi-label">Total Stake</div>
@@ -291,6 +335,47 @@ export function PredictionsClient() {
                       </Link>
                     </div>
                   ))}
+                </div>
+              </section>
+            </Reveal>
+          )}
+        {createdEvents.length > 0 && (
+            <Reveal delay={150}>
+              <section className="card">
+                <h2 className="h2" style={{ marginBottom: "0.35rem" }}>
+                  Markets You Created
+                </h2>
+                <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "1rem" }}>
+                  You are the resolver. Open a market to see its Resolve panel
+                  once the end time passes — resolution requires an evidence URL.
+                </p>
+                <div className="list">
+                  {createdEvents.map((e) => {
+                    const ended = e.endTime * 1000 <= Date.now();
+                    return (
+                      <div className="list-row" key={e.id}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                            <span className="pill">Event #{e.id}</span>
+                            <StatusPill status={e.status} outcome={e.outcome} />
+                            {e.status === "Open" && ended && (
+                              <span className="pill" style={{ color: "var(--bad)", fontWeight: 700 }}>
+                                needs resolution
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontWeight: 600 }}>{e.question}</div>
+                          <div className="muted mono" style={{ fontSize: "0.8rem" }}>
+                            Pool: {(e.totalYes + e.totalNo).toLocaleString()} USDC ·{" "}
+                            {e.status === "Open" ? (ended ? "ended" : timeLeft(e.endTime)) : e.status}
+                          </div>
+                        </div>
+                        <Link href={`/markets/event/${eventSlug(e.id)}`} className="btn">
+                          {e.status === "Open" && ended ? "Resolve market" : "View market"}
+                        </Link>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             </Reveal>
