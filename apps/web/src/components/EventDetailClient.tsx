@@ -11,6 +11,7 @@ import {
 } from "@/lib/transactions";
 import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
+import { ProbabilityChart } from "@/components/ProbabilityChart";
 import type { EventMarketWithProbability } from "@/lib/api";
 
 const STELLAR_USDC_ISSUER =
@@ -409,6 +410,7 @@ export function EventDetailClient({ initialEvent }: Props) {
                 </span>
               </div>
             </div>
+            <ProbabilityChart kind="event" id={event.id} currentYes={pct} />
           </div>
         </Reveal>
 

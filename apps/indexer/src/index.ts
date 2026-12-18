@@ -83,6 +83,71 @@ interface Snapshot {
   events: EventMarket[];
 }
 
+/** One probability sample: implied YES/NO percentages at a timestamp. */
+interface HistoryPoint {
+  t: number;
+  yes: number;
+  no: number;
+}
+
+const HISTORY_BUCKET_MS = 5 * 60 * 1000;
+const HISTORY_MAX_POINTS = 2016; // 7 days at a 5-minute bucket
+
+function pct(yes: number, no: number): HistoryPoint["yes"] {
+  const total = yes + no;
+  return total > 0 ? Math.round((yes / total) * 1000) / 10 : 50;
+}
+
+/**
+ * Append a probability sample to a market's history series unless the
+ * current 5-minute bucket is already recorded. Bounded array keeps KV
+ * value size tiny and gives charts a consistent time axis.
+ */
+async function appendHistory(
+  env: WorkersEnv,
+  kind: "market" | "event",
+  id: number,
+  yes: number,
+  no: number,
+  now: number
+): Promise<void> {
+  if (!env.STATE) return;
+  const bucket = Math.floor(now / HISTORY_BUCKET_MS) * HISTORY_BUCKET_MS;
+  const key = `history:${kind}:${id}`;
+  const existing =
+    ((await env.STATE.get(key, "json")) as HistoryPoint[] | null) ?? [];
+  const last = existing[existing.length - 1];
+  if (last && last.t >= bucket) return;
+  const yesPct = pct(yes, no);
+  existing.push({ t: bucket, yes: yesPct, no: Math.round((100 - yesPct) * 10) / 10 });
+  if (existing.length > HISTORY_MAX_POINTS) {
+    existing.splice(0, existing.length - HISTORY_MAX_POINTS);
+  }
+  await env.STATE.put(key, JSON.stringify(existing));
+}
+
+/** Persist snapshots + probability history — shared by cron and HTTP paths. */
+async function persist(env: WorkersEnv, snapshot: Snapshot): Promise<void> {
+  if (!env.STATE || snapshot.updatedAt === 0) return;
+  await env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets));
+  await env.STATE.put("events:snapshot", JSON.stringify(snapshot.events));
+  await env.STATE.put(
+    "markets:meta",
+    JSON.stringify({
+      updatedAt: snapshot.updatedAt,
+      latestLedger: snapshot.latestLedger,
+    })
+  );
+  await Promise.all([
+    ...snapshot.markets.map((m) =>
+      appendHistory(env, "market", m.id, m.totalYes, m.totalNo, snapshot.updatedAt)
+    ),
+    ...snapshot.events.map((e) =>
+      appendHistory(env, "event", e.id, e.totalYes, e.totalNo, snapshot.updatedAt)
+    ),
+  ]);
+}
+
 /** One poll pass: read all markets on-chain, return a snapshot object. */
 export async function pollOnce(
   env: {
@@ -147,17 +212,7 @@ export default {
     _ctx: ExecutionContext
   ): Promise<void> {
     const snapshot = await pollOnce(env);
-    if (env.STATE && snapshot.updatedAt > 0) {
-      await env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets));
-      await env.STATE.put("events:snapshot", JSON.stringify(snapshot.events));
-      await env.STATE.put(
-        "markets:meta",
-        JSON.stringify({
-          updatedAt: snapshot.updatedAt,
-          latestLedger: snapshot.latestLedger,
-        })
-      );
-    }
+    await persist(env, snapshot);
   },
 
   /** HTTP: manual trigger + status endpoint (debugging / first backfill). */
@@ -182,20 +237,20 @@ export default {
       const events = await env.STATE?.get("events:snapshot", "json");
       return Response.json({ events: events ?? [] });
     }
+    if (url.pathname === "/history") {
+      const kind = url.searchParams.get("kind");
+      const id = Number(url.searchParams.get("id"));
+      if ((kind !== "market" && kind !== "event") || !Number.isInteger(id)) {
+        return Response.json({ error: "kind=market|event & numeric id required" }, { status: 400 });
+      }
+      const points =
+        (await env.STATE?.get(`history:${kind}:${id}`, "json")) ?? [];
+      return Response.json({ kind, id, points });
+    }
     // Any other path: run one poll pass now (protected by no auth — it is
     // a read-only RPC loop, harmless to trigger).
     const snapshot = await pollOnce(env);
-    if (env.STATE && snapshot.updatedAt > 0) {
-      await env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets));
-      await env.STATE.put("events:snapshot", JSON.stringify(snapshot.events));
-      await env.STATE.put(
-        "markets:meta",
-        JSON.stringify({
-          updatedAt: snapshot.updatedAt,
-          latestLedger: snapshot.latestLedger,
-        })
-      );
-    }
+    await persist(env, snapshot);
     return Response.json(snapshot);
   },
 };
