@@ -316,6 +316,49 @@ export async function claimEventOnChain(params: {
   });
   return submitSignedXdr(signedTxXdr);
 }
+
+/**
+ * Resolve a hedging (price) market on-chain. Anyone may trigger resolution
+ * after end_time, but the outcome is objective: the contract takes the
+ * median of the submitted oracle prices and trips the circuit breaker
+ * (Disputed) if their spread exceeds max_deviation_bps.
+ */
+export async function resolveMarketOnChain(params: {
+  sourceAddress: string;
+  marketId: number;
+  assetSymbol: string;
+}): Promise<{
+  hash: string;
+  status: string;
+  consensus?: { medianPrice: number; spreadBps: number; breakerTripped: boolean };
+}> {
+  const buildRes = await fetch("/api/tx/build-resolve", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceAddress: params.sourceAddress,
+      marketId: params.marketId,
+      assetSymbol: params.assetSymbol,
+    }),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr, consensus } = (await buildRes.json()) as {
+    xdr: string;
+    consensus?: { medianPrice: number; spreadBps: number; breakerTripped: boolean };
+  };
+  ensureKit();
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  const result = await submitSignedXdr(signedTxXdr);
+  return { ...result, consensus };
+}
 export async function sellEventPositionOnChain(params: {
   sourceAddress: string;
   eventId: number;

@@ -15,6 +15,7 @@ import {
 import {
   buyPositionOnChain,
   sellPositionOnChain,
+  resolveMarketOnChain,
   claimOnChain,
   createUsdcTrustline,
 } from "@/lib/transactions";
@@ -245,7 +246,13 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
     }
   };
 
-  const handleResolve = () => {
+  const handleResolve = async () => {
+    if (!address) {
+      setTxNotice(
+        "Connect your wallet first — resolving is an on-chain transaction."
+      );
+      return;
+    }
     if (oracle.breakerTripped) {
       setMarket((prev) => ({ ...prev, status: "Disputed" }));
       setTxNotice(
@@ -253,18 +260,46 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
       );
       return;
     }
-    const yesWins = oracle.medianPrice >= market.strikePrice;
-    setMarket((prev) => ({
-      ...prev,
-      status: "Resolved",
-      outcome: yesWins,
-      resolvedPrice: oracle.medianPrice,
-    }));
-    setTxNotice(
-      `Market resolved by median ($${oracle.medianPrice}) -> ${
-        yesWins ? "YES" : "NO"
-      } wins.`
-    );
+    setBusy(true);
+    setTxNotice("Building resolve transaction…");
+    setTxHash(null);
+    try {
+      const result = await resolveMarketOnChain({
+        sourceAddress: address,
+        marketId: market.id,
+        assetSymbol: market.assetSymbol,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        const yesWins = oracle.medianPrice >= market.strikePrice;
+        setMarket((prev) => ({
+          ...prev,
+          status: "Resolved",
+          outcome: yesWins,
+          resolvedPrice: oracle.medianPrice,
+        }));
+        setTxNotice(
+          `✅ Market resolved on-chain by median ($${oracle.medianPrice}) -> ${
+            yesWins ? "YES" : "NO"
+          } wins. Winners can now claim.`
+        );
+      } else if (result.status === "PENDING") {
+        setTxNotice(
+          `⏳ Resolve submitted (${result.hash.slice(0, 8)}…) — still confirming.`
+        );
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Resolve did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Cancelled — nothing changed."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleClaim = async () => {
@@ -728,10 +763,23 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                 type="button"
                 className="btn"
                 style={{ flex: 1 }}
-                disabled={market.status === "Resolved"}
-                onClick={handleResolve}
+                disabled={
+                  busy ||
+                  market.status === "Resolved" ||
+                  market.endTime * 1000 > Date.now()
+                }
+                title={
+                  market.endTime * 1000 > Date.now()
+                    ? "Available after the market end time"
+                    : "Settle with the median of live oracle prices"
+                }
+                onClick={() => void handleResolve()}
               >
-                Resolve Market
+                {busy
+                  ? "…"
+                  : market.endTime * 1000 > Date.now()
+                    ? "Resolve (after end)"
+                    : "Resolve Market"}
               </button>
               <button
                 type="button"
