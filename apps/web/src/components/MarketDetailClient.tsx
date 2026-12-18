@@ -21,6 +21,7 @@ import {
 } from "@/lib/transactions";
 import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
+import { ProbabilityChart } from "@/components/ProbabilityChart";
 
 interface Props {
   initialMarket: MarketWithProbability;
@@ -399,6 +400,16 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                 <div className="prob-yes" style={{ width: `${prob.yesPct}%` }} />
                 <div className="prob-no" style={{ width: `${prob.noPct}%` }} />
               </div>
+            </section>
+          </Reveal>
+
+          <Reveal delay={60}>
+            <section className="card">
+              <ProbabilityChart
+                kind="market"
+                id={market.id}
+                currentYes={prob.yesPct}
+              />
             </section>
           </Reveal>
 
