@@ -9,6 +9,8 @@ function categoryFor(symbol: string): Market["category"] {
       return "FX";
     case "BTC":
     case "XLM":
+    case "ETH":
+    case "SOL":
       return "Crypto";
     default:
       return "Commodity";
@@ -51,9 +53,17 @@ function toMarket(
     strike >= 1000
       ? strike.toLocaleString("en-US", { maximumFractionDigits: 0 })
       : String(strike);
+  const symbol = raw.assetSymbol.toUpperCase();
+  const label =
+    symbol === "EURUSD"
+      ? "EUR/USD"
+      : symbol === "XAUUSD"
+        ? "Gold (XAU/USD)"
+        : symbol;
+  const prefix = symbol === "EURUSD" ? "" : "$";
   return {
     id: raw.id,
-    title: `${raw.assetSymbol} above $${strikeLabel} by market end?`,
+    title: `${label} above ${prefix}${strikeLabel} by market end?`,
     category: categoryFor(raw.assetSymbol),
     assetSymbol: raw.assetSymbol.toUpperCase(),
     strikePrice: raw.strikePrice,

@@ -93,7 +93,7 @@ function StatusPill({ status, outcome }: { status: string; outcome: boolean | nu
 
 /**
  * My Activity: every on-chain position the connected wallet holds,
- * across hedging (price) markets and Polymarket-style event markets.
+ * across hedging (price) markets and community event markets.
  * Data comes from real position views on the contract via /api/portfolio.
  */
 export function PredictionsClient() {
@@ -236,7 +236,7 @@ export function PredictionsClient() {
               <div className="card">
                 <div className="kpi-label">Event Positions</div>
                 <div className="kpi-value">{eventPositions.length}</div>
-                <div className="kpi-sub">Polymarket-style questions</div>
+                <div className="kpi-sub">Creator-resolved questions</div>
               </div>
               <div className="card">
                 <div className="kpi-label">Markets Created</div>
@@ -311,7 +311,7 @@ export function PredictionsClient() {
             <Reveal delay={120}>
               <section className="card">
                 <h2 className="h2" style={{ marginBottom: "1rem" }}>
-                  Event Markets
+                  Community Events
                 </h2>
                 <div className="list">
                   {eventPositions.map((p) => (

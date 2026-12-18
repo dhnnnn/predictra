@@ -370,6 +370,7 @@ export function EventDetailClient({ initialEvent }: Props) {
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
             <span className="pill">Event #{event.id}</span>
+            <span className="pill">Creator-resolved</span>
             <span className={`pill ${open ? "pill-good" : ""}`}>
               {open ? "● Open" : event.outcome === null ? event.status : event.outcome ? "YES won" : "NO won"}
             </span>
@@ -382,8 +383,9 @@ export function EventDetailClient({ initialEvent }: Props) {
           {event.question}
         </h1>
         <p className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>
-          Polymarket-style event market — resolved by its creator after the end
-          time. Winner pool pays proportional payouts in Predictra USDC.
+          Community event market — resolved by its creator after the end time
+          with a public evidence link. Winner pool pays proportional payouts in
+          Predictra USDC.
         </p>
       </Reveal>
 

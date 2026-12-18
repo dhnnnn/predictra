@@ -102,9 +102,10 @@ export const FALLBACK_MARKETS: Market[] = [
 
 const BASE_PRICES: Record<string, number> = {
   XLM: 0.165,
-  EURUSD: 1.095,
+  EURUSD: 1.16,
   BTC: 102400,
-  XAUUSD: 2735,
+  ETH: 3400,
+  XAUUSD: 4200,
 };
 
 export function buildFallbackConsensus(

@@ -31,7 +31,7 @@ const inputStyle = {
 /**
  * Two market kinds, both real on-chain transactions:
  * - Price market: asset + strike, settled by the 3-oracle median.
- * - Event market (Polymarket style): any yes/no question, creator resolves.
+ * - Community event: any yes/no question, creator resolves with evidence.
  */
 export function CreateMarketModal({
   open,
@@ -87,7 +87,7 @@ export function CreateMarketModal({
           endTime,
         });
         if (result.status === "SUCCESS") {
-          setNotice("✅ Event market created on-chain! Refreshing…");
+          setNotice("✅ Community event created on-chain! Refreshing…");
           setTimeout(() => {
             onClose();
             router.push("/markets");
@@ -206,7 +206,7 @@ export function CreateMarketModal({
             onClick={() => setMode("event")}
             disabled={busy}
           >
-            🗳️ Event (any question)
+            🗳️ Community event
           </button>
         </div>
 
@@ -265,9 +265,12 @@ export function CreateMarketModal({
         ) : (
           <>
             <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-              Polymarket-style: ask any yes/no question. <strong>You</strong>{" "}
-              resolve it after the end time — the pool pays YES or NO winners
-              proportionally.
+              Ask any yes/no question. <strong>You</strong> resolve it after the
+              end time — the pool pays YES or NO winners proportionally.
+            </p>
+            <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>
+              Community events are resolved by you with an evidence link. They
+              are separate from oracle-settled hedging markets.
             </p>
             <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
               <span style={{ fontSize: "0.85rem" }}>
@@ -321,7 +324,7 @@ export function CreateMarketModal({
             : walletAddress
               ? mode === "price"
                 ? "Create Market (on-chain)"
-                : "Create Event Market (on-chain)"
+                : "Create Community Event (on-chain)"
               : "Connect Wallet to Create"}
         </button>
       </div>

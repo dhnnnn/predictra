@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import type { ProtocolStats } from "@/lib/protocol-stats";
+import { fmtNum } from "@/lib/format";
 
 interface Msg {
   from: string;
@@ -18,7 +20,7 @@ const MSGS: Msg[] = [
     tone: "bad",
     body: (
       <>
-        Reading <b>DEVIATED</b>: $0.26 vs median $0.165. Spread 14,994 bps
+        Reading <b>DEVIATED</b>: $0.26 vs median $0.165. Spread 5,757 bps
         exceeds 500 bps tolerance.
       </>
     ),
@@ -42,9 +44,7 @@ const MSGS: Msg[] = [
       <>
         Consensus restored (121 bps). Median $0.165 ≥ strike $0.15 →{" "}
         <b>YES wins</b>.{" "}
-        <Link href="/proof">
-          <code>tx 0x4b62…a108 ↗</code>
-        </Link>
+        <Link href="/proof">View the on-chain ledger ↗</Link>
       </>
     ),
   },
@@ -54,14 +54,14 @@ const MSGS: Msg[] = [
     tone: "warn",
     body: (
       <>
-        Market #2 settles tomorrow (25 USDC pool). Two of three feeds agree so
-        far — top up your position before the resolution window closes.
+        Market settles tomorrow. Two of three feeds agree so far — top up your
+        position before the resolution window closes.
       </>
     ),
   },
 ];
 
-export function Hero({ marketCount }: { marketCount: number }) {
+export function Hero({ stats }: { stats: ProtocolStats }) {
   const [n, setN] = useState(0);
 
   useEffect(() => {
@@ -96,8 +96,11 @@ export function Hero({ marketCount }: { marketCount: number }) {
             </Link>
           </div>
           <p className="hero3-meta">
-            Anyone can create a market — pick an asset, set a strike, and it
-            becomes a live on-chain pool.{" "}
+            Two kinds of markets, one pool engine: oracle-settled hedging
+            markets for price, FX, and commodity risk — resolved by the median
+            of three oracles, with a circuit breaker if they disagree — and
+            community events anyone can create, resolved by their creator with
+            evidence.{" "}
             <Link href="/markets">See all markets ↗</Link>
           </p>
         </div>
@@ -128,8 +131,8 @@ export function Hero({ marketCount }: { marketCount: number }) {
 
       <dl className="ruled-stats" aria-label="Predictra on Stellar Testnet">
         <div>
-          <dt>Markets on testnet</dt>
-          <dd>{marketCount || 5}</dd>
+          <dt>Live markets</dt>
+          <dd>{fmtNum(stats.activeMarkets)}</dd>
         </div>
         <div>
           <dt>Oracle feeds per market</dt>
@@ -140,8 +143,8 @@ export function Hero({ marketCount }: { marketCount: number }) {
           <dd>500 bps</dd>
         </div>
         <div>
-          <dt>USDC in demo pools</dt>
-          <dd>412</dd>
+          <dt>USDC pooled</dt>
+          <dd>{fmtNum(stats.tvl)}</dd>
         </div>
       </dl>
     </section>

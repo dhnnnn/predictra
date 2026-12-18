@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { MarketCategory } from "@predictra/shared";
 import type { MarketWithProbability } from "@/lib/api";
+import type { ProtocolStats } from "@/lib/protocol-stats";
 import { MarketCard } from "@/components/MarketCard";
 import { Reveal } from "@/components/Reveal";
 import { CreateMarketModal } from "@/components/CreateMarketModal";
@@ -19,10 +20,10 @@ const CATEGORIES: Array<"All" | MarketCategory> = [
 
 export function MarketsClient({
   markets,
-  eventCount,
+  stats,
 }: {
   markets: MarketWithProbability[];
-  eventCount: number;
+  stats: ProtocolStats;
 }) {
   const [category, setCategory] = useState<"All" | MarketCategory>("All");
   const [createOpen, setCreateOpen] = useState(false);
@@ -32,11 +33,6 @@ export function MarketsClient({
     if (category === "All") return markets;
     return markets.filter((m) => m.category === category);
   }, [markets, category]);
-
-  const totalTvl = useMemo(
-    () => markets.reduce((acc, m) => acc + m.probability.totalPool, 0),
-    [markets]
-  );
 
   const disputedCount = useMemo(
     () => markets.filter((m) => m.status === "Disputed").length,
@@ -49,12 +45,14 @@ export function MarketsClient({
         <section className="grid-4" aria-label="Protocol overview">
           <div className="card">
             <div className="kpi-label">Active Markets</div>
-            <div className="kpi-value">{markets.length + eventCount}</div>
-            <div className="kpi-sub">Hedging + event pools</div>
+            <div className="kpi-value">{stats.activeMarkets}</div>
+            <div className="kpi-sub">
+              {stats.hedgingCount} hedging · {stats.eventCount} community
+            </div>
           </div>
           <div className="card">
             <div className="kpi-label">Total Pool TVL</div>
-            <div className="kpi-value">${fmtNum(totalTvl)}</div>
+            <div className="kpi-value">${fmtNum(stats.tvl)}</div>
             <div className="kpi-sub">Testnet USDC settled</div>
           </div>
           <div className="card">
@@ -137,10 +135,11 @@ export function MarketsClient({
       <Reveal>
         <div>
           <h2 className="h2" style={{ marginBottom: "0.15rem" }}>
-            Event Markets
+            Community Events
           </h2>
           <p className="muted" style={{ margin: 0, fontSize: "0.9rem", marginBottom: "1.25rem" }}>
-            Polymarket-style: any yes/no question, resolved by its creator.
+            Creator-resolved YES/NO markets. Separate from oracle-settled
+            hedging markets above.
           </p>
         </div>
       </Reveal>
