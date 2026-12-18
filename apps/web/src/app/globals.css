@@ -206,6 +206,12 @@ a {
   gap: 1rem;
 }
 
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
 .split {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
@@ -216,6 +222,9 @@ a {
 @media (max-width: 900px) {
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid-3 {
+    grid-template-columns: 1fr;
   }
   .split {
     grid-template-columns: 1fr;

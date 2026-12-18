@@ -165,11 +165,16 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
   // Exit anytime: sell part or all of the YES/NO stake back to the pool at
   // par (principal back) while the market is open — Polymarket-style exit.
   const [sellAmount, setSellAmount] = useState("");
-  const handleSell = async () => {
+  const [sellSide, setSellSide] = useState<"YES" | "NO">("YES");
+  const handleSell = async (isYes: boolean, maxStake: number, label: string) => {
     if (!address || busy) return;
     const amt = Number(sellAmount);
     if (!Number.isFinite(amt) || amt <= 0) {
       setTxNotice("❌ Enter a valid amount to sell.");
+      return;
+    }
+    if (amt > maxStake) {
+      setTxNotice(`❌ You only hold ${maxStake} USDC of ${label}.`);
       return;
     }
     setBusy(true);
@@ -179,23 +184,23 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
       const result = await sellPositionOnChain({
         sourceAddress: address,
         marketId: market.id,
-        isYes: side === "YES",
+        isYes,
         amount: amt,
       });
       setTxHash(result.hash);
       if (result.status === "SUCCESS") {
         setMarket((prev) => ({
           ...prev,
-          totalYes: prev.totalYes - (side === "YES" ? amt : 0),
-          totalNo: prev.totalNo - (side === "NO" ? amt : 0),
+          totalYes: prev.totalYes - (isYes ? amt : 0),
+          totalNo: prev.totalNo - (isYes ? amt : 0),
         }));
         setUserPosition((prev) => ({
           ...prev,
-          yes: prev.yes - (side === "YES" ? amt : 0),
-          no: prev.no - (side === "NO" ? amt : 0),
+          yes: prev.yes - (isYes ? amt : 0),
+          no: prev.no - (isYes ? amt : 0),
         }));
         setTxNotice(
-          `✅ Exited ${amt} USDC ${side} — principal back on-chain.`
+          `✅ Exited ${amt} USDC ${label} — principal back on-chain.`
         );
         setSellAmount("");
       } else {
@@ -630,42 +635,67 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                     before the market ends (you give up upside for liquidity;
                     remaining winners&apos; payout ratio improves).
                   </span>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: "0.5rem",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      placeholder={`Max ${side === "YES" ? userPosition.yes : userPosition.no}`}
-                      value={sellAmount}
-                      onChange={(e) => setSellAmount(e.target.value)}
-                      className="mono"
-                      style={{
-                        flex: 1,
-                        minWidth: "90px",
-                        padding: "0.5rem 0.6rem",
-                        borderRadius: "var(--radius-sm)",
-                        border: "1px solid var(--line-strong)",
-                        background: "var(--paper)",
-                        fontSize: "0.9rem",
-                        color: "var(--ink)",
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy || Number(sellAmount) <= 0}
-                      onClick={() => void handleSell()}
-                    >
-                      {busy ? "…" : `Sell ${side}`}
-                    </button>
-                  </div>
+                  {(
+                    [
+                      { isYes: true, stake: userPosition.yes, label: "YES" },
+                      { isYes: false, stake: userPosition.no, label: "NO" },
+                    ] as const
+                  )
+                    .filter((s) => s.stake > 0)
+                    .map((s) => (
+                      <div
+                        key={s.label}
+                        style={{
+                          display: "flex",
+                          gap: "0.5rem",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <span
+                          className="pill"
+                          style={{
+                            color: s.isYes ? "var(--good)" : "var(--bad)",
+                            background: s.isYes ? "var(--good-bg)" : "var(--bad-bg)",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {s.label} {s.stake} USDC
+                        </span>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          max={s.stake}
+                          placeholder={`Max ${s.stake}`}
+                          value={sellSide === s.label ? sellAmount : ""}
+                          onFocus={() => setSellSide(s.label)}
+                          onChange={(e) => {
+                            setSellSide(s.label);
+                            setSellAmount(e.target.value);
+                          }}
+                          className="mono"
+                          style={{
+                            flex: 1,
+                            minWidth: "90px",
+                            padding: "0.5rem 0.6rem",
+                            borderRadius: "var(--radius-sm)",
+                            border: "1px solid var(--line-strong)",
+                            background: "var(--paper)",
+                            fontSize: "0.9rem",
+                            color: "var(--ink)",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busy || sellSide !== s.label || Number(sellAmount) <= 0}
+                          onClick={() => void handleSell(s.isYes, s.stake, s.label)}
+                        >
+                          {busy && sellSide === s.label ? "…" : `Sell ${s.label}`}
+                        </button>
+                      </div>
+                    ))}
                 </div>
               )}
             {!address && (

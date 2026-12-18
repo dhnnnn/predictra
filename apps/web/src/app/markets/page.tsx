@@ -1,4 +1,4 @@
-import { fetchMarketsServer } from "@/lib/api-server";
+import { fetchMarketsServer, fetchEventCountServer } from "@/lib/api-server";
 import { MarketsClient } from "@/components/MarketsClient";
 
 export const revalidate = 0;
@@ -9,10 +9,13 @@ export const metadata = {
 };
 
 export default async function MarketsPage() {
-  const markets = await fetchMarketsServer();
+  const [markets, eventCount] = await Promise.all([
+    fetchMarketsServer(),
+    fetchEventCountServer(),
+  ]);
   return (
     <div className="shell" style={{ paddingTop: "2.5rem", paddingBottom: "4rem" }}>
-      <MarketsClient markets={markets} />
+      <MarketsClient markets={markets} eventCount={eventCount} />
     </div>
   );
 }
