@@ -1,4 +1,4 @@
-import { fetchMarkets } from "@/lib/api";
+import { fetchMarketsServer } from "@/lib/api-server";
 import { MarketsClient } from "@/components/MarketsClient";
 
 export const revalidate = 0;
@@ -9,7 +9,7 @@ export const metadata = {
 };
 
 export default async function MarketsPage() {
-  const markets = await fetchMarkets();
+  const markets = await fetchMarketsServer();
   return (
     <div className="shell" style={{ paddingTop: "2.5rem", paddingBottom: "4rem" }}>
       <MarketsClient markets={markets} />

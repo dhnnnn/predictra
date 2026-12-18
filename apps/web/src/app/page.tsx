@@ -1,4 +1,4 @@
-import { fetchMarkets } from "@/lib/api";
+import { fetchMarketsServer } from "@/lib/api-server";
 import { Hero } from "@/components/Hero";
 import { HowItWorks } from "@/components/HowItWorks";
 import { StorySection } from "@/components/StorySection";
@@ -7,7 +7,7 @@ import { TimelineSection, TimelineHead } from "@/components/TimelineSection";
 import { ChainRules } from "@/components/ChainRules";
 
 export default async function HomePage() {
-  const markets = await fetchMarkets();
+  const markets = await fetchMarketsServer();
 
   return (
     <>
