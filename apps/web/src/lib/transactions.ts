@@ -249,7 +249,73 @@ export async function sellPositionOnChain(params: {
   return submitSignedXdr(signedTxXdr);
 }
 
-/** Sell (exit) part or all of a position on an event market before it ends. */
+/** Creator resolves an event market with a news/source URL as evidence. */
+export async function resolveEventOnChain(params: {
+  sourceAddress: string;
+  eventId: number;
+  outcome: boolean;
+  evidenceUrl: string;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-resolve-event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceAddress: params.sourceAddress,
+      eventId: params.eventId,
+      outcome: params.outcome,
+    }),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  const result = await submitSignedXdr(signedTxXdr);
+  // Evidence URL is posted off-chain after the on-chain resolution succeeds.
+  if (result.status === "SUCCESS" && params.evidenceUrl) {
+    await fetch(`/api/events/${params.eventId}/resolve-note`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ evidenceUrl: params.evidenceUrl }),
+    }).catch(() => {});
+  }
+  return result;
+}
+
+/** Winner claims a proportional payout from a resolved event market. */
+export async function claimEventOnChain(params: {
+  sourceAddress: string;
+  eventId: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-claim-event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceAddress: params.sourceAddress,
+      eventId: params.eventId,
+    }),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}
 export async function sellEventPositionOnChain(params: {
   sourceAddress: string;
   eventId: number;

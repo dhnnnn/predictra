@@ -9,7 +9,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Home" },
   { href: "/markets", label: "Markets" },
   { href: "/proof", label: "Proof" },
-  { href: "/portfolio", label: "My Predictions" },
+  { href: "/portfolio", label: "My Activity" },
 ];
 
 export function Navbar() {
