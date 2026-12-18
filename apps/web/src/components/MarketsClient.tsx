@@ -141,7 +141,7 @@ export function MarketsClient({
           </p>
         </div>
       </Reveal>
-      <EventsSection walletAddress={address} onConnectNeeded={() => void connect()} />
+      <EventsSection />
 
       <CreateMarketModal
         open={createOpen}

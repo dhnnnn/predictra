@@ -190,10 +190,54 @@ export async function fetchMarket(
   return found ? toMarketWithProb(found) : null;
 }
 
+export interface EventMarketWithProbability {
+  id: number;
+  question: string;
+  creator: string;
+  endTime: number;
+  totalYes: number;
+  totalNo: number;
+  status: string;
+  outcome: boolean | null;
+  probability: {
+    yes: number;
+    no: number;
+    totalPool: number;
+  };
+}
+
+/** Fetch a single event market by id (proxy -> indexer snapshot). */
+export async function fetchEvent(
+  id: number
+): Promise<EventMarketWithProbability | null> {
+  if (API_BASE) {
+    try {
+      const res = await fetch(`${API_BASE}/events/${id}`, { cache: "no-store" });
+      if (res.ok) {
+        const e = (await res.json()) as Omit<
+          EventMarketWithProbability,
+          "probability"
+        >;
+        const totalPool = e.totalYes + e.totalNo;
+        return {
+          ...e,
+          probability: {
+            yes: totalPool > 0 ? Math.round((e.totalYes / totalPool) * 100) : 50,
+            no: totalPool > 0 ? 100 - Math.round((e.totalYes / totalPool) * 100) : 50,
+            totalPool,
+          },
+        };
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return null;
+}
+
 export async function fetchOracleConsensus(
   assetSymbol: string
-): Promise<OracleConsensus> {
-  if (API_BASE) {
+): Promise<OracleConsensus> {  if (API_BASE) {
     try {
       const res = await fetch(`${API_BASE}/oracles/${assetSymbol}`, {
         cache: "no-store",

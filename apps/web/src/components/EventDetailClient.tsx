@@ -1,0 +1,482 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  buyEventPositionOnChain,
+  sellEventPositionOnChain,
+  createUsdcTrustline,
+} from "@/lib/transactions";
+import { useWallet } from "@/components/WalletProvider";
+import { Reveal } from "@/components/Reveal";
+import type { EventMarketWithProbability } from "@/lib/api";
+
+const STELLAR_USDC_ISSUER =
+  "GADMJ2H6ASNRPWLV7KG3S7HDRSV5SLGL27RBPXR6EDOHPG4UOSKMDIDQ";
+
+interface Props {
+  initialEvent: EventMarketWithProbability;
+}
+
+/** Full event-market detail page: live pools, buy YES/NO, exit anytime, claim. */
+export function EventDetailClient({ initialEvent }: Props) {
+  const { address, connect } = useWallet();
+  const [event, setEvent] = useState(initialEvent);
+  const [side, setSide] = useState<"YES" | "NO">("YES");
+  const [amount, setAmount] = useState("10");
+  const [sellAmount, setSellAmount] = useState("");
+  const [myStake, setMyStake] = useState({ yes: 0, no: 0, claimed: false });
+  const [txNotice, setTxNotice] = useState<string | null>(null);
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [trustlineSet, setTrustlineSet] = useState<boolean | null>(null);
+
+  const parsedAmount = Number(amount) || 0;
+
+  // Trustline check (same as hedging market detail)
+  useEffect(() => {
+    if (!address) {
+      setTrustlineSet(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`https://horizon-testnet.stellar.org/accounts/${address}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          acct: { balances?: Array<{ asset_code?: string; asset_issuer?: string }> } | null
+        ) => {
+          if (cancelled) return;
+          const hasUsdc = (acct?.balances ?? []).some(
+            (b) =>
+              b.asset_code === "USDC" &&
+              b.asset_issuer === STELLAR_USDC_ISSUER
+          );
+          setTrustlineSet(hasUsdc);
+        }
+      )
+      .catch(() => {
+        if (!cancelled) setTrustlineSet(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  // Live refresh + my stake from the event-scoped position view
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      fetch(`/api/events/${event.id}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((e) => {
+          if (cancelled || !e) return;
+          const totalPool = e.totalYes + e.totalNo;
+          setEvent({
+            ...e,
+            probability: {
+              yes: totalPool > 0 ? Math.round((e.totalYes / totalPool) * 100) : 50,
+              no: totalPool > 0 ? 100 - Math.round((e.totalYes / totalPool) * 100) : 50,
+              totalPool,
+            },
+          });
+        })
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [event.id]);
+
+  useEffect(() => {
+    if (!address) {
+      setMyStake({ yes: 0, no: 0, claimed: false });
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/events/${event.id}/position?address=${address}`, {
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => {
+        if (cancelled || !p) return;
+        setMyStake({
+          yes: Number(p.yesAmount) || 0,
+          no: Number(p.noAmount) || 0,
+          claimed: Boolean(p.claimed),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [address, event.id, txHash]);
+
+  const estPayout = useMemo(() => {
+    if (parsedAmount <= 0) return 0;
+    const newYes = event.totalYes + (side === "YES" ? parsedAmount : 0);
+    const newNo = event.totalNo + (side === "NO" ? parsedAmount : 0);
+    const winPool = side === "YES" ? newYes : newNo;
+    return winPool > 0 ? (parsedAmount * (newYes + newNo)) / winPool : 0;
+  }, [parsedAmount, side, event.totalYes, event.totalNo]);
+
+  const timeLeft = useMemo(() => {
+    const secs = event.endTime - Math.floor(Date.now() / 1000);
+    if (secs <= 0) return "ended";
+    const d = Math.floor(secs / 86400);
+    const h = Math.floor((secs % 86400) / 3600);
+    return d > 0 ? `${d}d ${h}h left` : `${h}h left`;
+  }, [event.endTime]);
+
+  const handleBuy = async () => {
+    if (parsedAmount <= 0 || event.status !== "Open" || busy) return;
+    if (!address) {
+      setTxNotice("Connect your wallet first — buying moves real USDC on-chain.");
+      return;
+    }
+    setBusy(true);
+    setTxNotice("Building transaction…");
+    setTxHash(null);
+    try {
+      const result = await buyEventPositionOnChain({
+        sourceAddress: address,
+        eventId: event.id,
+        isYes: side === "YES",
+        amount: parsedAmount,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setEvent((prev) => ({
+          ...prev,
+          totalYes: prev.totalYes + (side === "YES" ? parsedAmount : 0),
+          totalNo: prev.totalNo + (side === "NO" ? parsedAmount : 0),
+        }));
+        setMyStake((prev) => ({
+          ...prev,
+          yes: prev.yes + (side === "YES" ? parsedAmount : 0),
+          no: prev.no + (side === "NO" ? parsedAmount : 0),
+        }));
+        setTxNotice(`✅ Bought ${parsedAmount} USDC ${side} — confirmed on-chain.`);
+      } else if (result.status === "PENDING") {
+        setTxNotice(`⏳ Submitted (${result.hash.slice(0, 8)}…) — still confirming.`);
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Transaction did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Exit anytime: sell stake back at par while the market is open
+  const handleSell = async () => {
+    if (!address || busy) return;
+    const amt = Number(sellAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setTxNotice("❌ Enter a valid amount to sell.");
+      return;
+    }
+    setBusy(true);
+    setTxNotice("Building exit transaction…");
+    setTxHash(null);
+    try {
+      const result = await sellEventPositionOnChain({
+        sourceAddress: address,
+        eventId: event.id,
+        isYes: side === "YES",
+        amount: amt,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setEvent((prev) => ({
+          ...prev,
+          totalYes: prev.totalYes - (side === "YES" ? amt : 0),
+          totalNo: prev.totalNo - (side === "NO" ? amt : 0),
+        }));
+        setMyStake((prev) => ({
+          ...prev,
+          yes: prev.yes - (side === "YES" ? amt : 0),
+          no: prev.no - (side === "NO" ? amt : 0),
+        }));
+        setTxNotice(`✅ Exited ${amt} USDC ${side} — principal back on-chain.`);
+        setSellAmount("");
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Transaction did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Transaction cancelled — nothing was spent."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateTrustline = async () => {
+    if (!address || busy) return;
+    setBusy(true);
+    setTxNotice("Creating USDC trustline…");
+    try {
+      const result = await createUsdcTrustline(address);
+      if (result.status === "SUCCESS") {
+        setTrustlineSet(true);
+        setTxNotice("✅ USDC trustline created — you can trade now.");
+      } else {
+        setTxNotice(`❌ Trustline failed (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Trustline failed.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Cancelled — nothing changed."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const isCreator = address !== null && address === event.creator;
+  const pct = event.probability.yes;
+  const open = event.status === "Open";
+
+  return (
+    <div className="shell" style={{ paddingTop: "2.5rem", paddingBottom: "4rem" }}>
+      <Reveal>
+        <div style={{ marginBottom: "1rem" }}>
+          <Link href="/markets" className="muted" style={{ fontSize: "0.85rem" }}>
+            ← Back to all markets
+          </Link>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <span className="pill">Event #{event.id}</span>
+            <span className={`pill ${open ? "pill-good" : ""}`}>
+              {open ? "● Open" : event.outcome === null ? event.status : event.outcome ? "YES won" : "NO won"}
+            </span>
+          </div>
+          <span className="muted mono" style={{ fontSize: "0.85rem" }}>
+            {open ? timeLeft : ""}
+          </span>
+        </div>
+        <h1 className="h1" style={{ margin: "0.75rem 0 0.5rem", fontSize: "clamp(1.6rem, 4vw, 2.4rem)" }}>
+          {event.question}
+        </h1>
+        <p className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>
+          Polymarket-style event market — resolved by its creator after the end
+          time. Winner pool pays proportional payouts in Predictra USDC.
+        </p>
+      </Reveal>
+
+      <div className="grid-2" style={{ marginTop: "2rem", alignItems: "start" }}>
+        <Reveal delay={60}>
+          <div className="card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.95rem" }}>
+              <span style={{ color: "var(--good, #2e7d32)" }}>YES {pct}%</span>
+              <span className="muted mono">Pool: {event.probability.totalPool.toLocaleString()} USDC</span>
+              <span style={{ color: "var(--bad, #c62828)" }}>NO {100 - pct}%</span>
+            </div>
+            <div
+              style={{
+                height: "10px",
+                borderRadius: "5px",
+                overflow: "hidden",
+                display: "flex",
+                background: "var(--line)",
+              }}
+            >
+              <div style={{ width: `${pct}%`, background: "var(--good, #2e7d32)" }} />
+              <div style={{ width: `${100 - pct}%`, background: "var(--bad, #c62828)" }} />
+            </div>
+            <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+              <div className="kv mono">
+                <span className="muted">YES pool</span>
+                <strong>{event.totalYes.toLocaleString()} USDC</strong>
+              </div>
+              <div className="kv mono">
+                <span className="muted">NO pool</span>
+                <strong>{event.totalNo.toLocaleString()} USDC</strong>
+              </div>
+              <div className="kv mono">
+                <span className="muted">Your YES / NO stake</span>
+                <span>
+                  {myStake.yes} / {myStake.no} USDC
+                </span>
+              </div>
+              <div className="kv mono">
+                <span className="muted">Creator</span>
+                <span className="mono" style={{ fontSize: "0.78rem" }}>
+                  {event.creator.slice(0, 6)}…{event.creator.slice(-4)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+
+        <Reveal delay={120}>
+          <aside className="card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            {open && (
+              <>
+                <div className="seg" role="tablist" aria-label="Pick a side">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={side === "YES"}
+                    className={`seg-btn ${side === "YES" ? "active" : ""}`}
+                    onClick={() => setSide("YES")}
+                    disabled={busy}
+                  >
+                    YES
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={side === "NO"}
+                    className={`seg-btn ${side === "NO" ? "active" : ""}`}
+                    onClick={() => setSide("NO")}
+                    disabled={busy}
+                  >
+                    NO
+                  </button>
+                </div>
+
+                <label style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                  <span className="muted" style={{ fontSize: "0.82rem" }}>Amount (USDC)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="mono"
+                    style={{
+                      padding: "0.65rem 0.75rem",
+                      borderRadius: "var(--radius-sm)",
+                      border: "1px solid var(--line-strong)",
+                      background: "var(--paper)",
+                      fontSize: "0.95rem",
+                      color: "var(--ink)",
+                    }}
+                  />
+                </label>
+
+                <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                  <div className="kv mono">
+                    <span className="muted">Est. Winning Payout</span>
+                    <strong>{estPayout.toFixed(2)} USDC</strong>
+                  </div>
+                </div>
+
+                {address && trustlineSet === false && (
+                  <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "0.85rem" }}>
+                      ⚠️ Your wallet has no USDC trustline yet — required before buying.
+                    </span>
+                    <button type="button" className="btn" disabled={busy} onClick={handleCreateTrustline}>
+                      {busy ? "Signing…" : "Create USDC Trustline (1 click)"}
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={parsedAmount <= 0 || busy}
+                  onClick={address ? handleBuy : connect}
+                >
+                  {busy
+                    ? "Confirming in wallet…"
+                    : address
+                      ? `Buy ${side} (on-chain)`
+                      : "Connect Wallet to Buy"}
+                </button>
+
+                {(myStake.yes > 0 || myStake.no > 0) && (
+                  <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "0.85rem" }}>
+                      🔁 <strong>Exit anytime</strong> — sell stake back at par
+                      before the market ends (you give up upside for liquidity).
+                    </span>
+                    <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder={`Max ${side === "YES" ? myStake.yes : myStake.no}`}
+                        value={sellAmount}
+                        onChange={(e) => setSellAmount(e.target.value)}
+                        className="mono"
+                        style={{
+                          flex: 1,
+                          minWidth: "90px",
+                          padding: "0.5rem 0.6rem",
+                          borderRadius: "var(--radius-sm)",
+                          border: "1px solid var(--line-strong)",
+                          background: "var(--paper)",
+                          fontSize: "0.9rem",
+                          color: "var(--ink)",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={busy || Number(sellAmount) <= 0}
+                        onClick={() => void handleSell()}
+                      >
+                        {busy ? "…" : `Sell ${side}`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {event.status === "Resolved" && (
+              <div className="card-soft" style={{ fontSize: "0.9rem" }}>
+                This market resolved <strong>{event.outcome ? "YES" : "NO"}</strong>.
+                {myStake.claimed
+                  ? " Your payout has been claimed."
+                  : (myStake.yes > 0 || myStake.no > 0)
+                    ? " Winners can claim proportional payouts on-chain."
+                    : ""}
+              </div>
+            )}
+
+            {txHash && (
+              <a
+                href={`https://stellar.expert/explorer/testnet/tx/${txHash}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mono"
+                style={{ fontSize: "0.78rem", wordBreak: "break-all" }}
+              >
+                View transaction {txHash.slice(0, 10)}… ↗
+              </a>
+            )}
+
+            {txNotice && <div className="note mono">{txNotice}</div>}
+          </aside>
+        </Reveal>
+      </div>
+    </div>
+  );
+}

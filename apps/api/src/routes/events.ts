@@ -66,6 +66,21 @@ export const eventRoutes = new Elysia({ prefix: "/events" })
       query: t.Object({ address: t.String() }),
       params: t.Object({ id: t.Numeric() }),
     }
+  )
+  .get(
+    "/:id",
+    async ({ params, set }) => {
+      const events = await kvEvents();
+      const found = (events ?? []).find((e) => e.id === Number(params.id));
+      if (!found) {
+        set.status = 404;
+        return { error: "Event market not found" };
+      }
+      return found;
+    },
+    {
+      params: t.Object({ id: t.Numeric() }),
+    }
   );
 
 
