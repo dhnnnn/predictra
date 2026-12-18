@@ -71,7 +71,10 @@ pub enum DataKey {
     Market(u64),
     EventCount,
     Event(u64),
+    /// Positions on price markets — separate key from event positions so
+    /// that market #1 and event #1 can never collide.
     Position(u64, Address),
+    EventPosition(u64, Address),
 }
 
 // ---------- Contract ----------
@@ -137,6 +140,17 @@ impl PredictraMarket {
         env.storage()
             .persistent()
             .set(&DataKey::Market(market.id), market);
+    }
+
+    fn get_event_position(env: &Env, event_id: u64, user: &Address) -> Position {
+        env.storage()
+            .persistent()
+            .get(&DataKey::EventPosition(event_id, user.clone()))
+            .unwrap_or(Position {
+                yes_amount: 0,
+                no_amount: 0,
+                claimed: false,
+            })
     }
 
     fn get_position(env: &Env, market_id: u64, user: &Address) -> Position {
@@ -347,7 +361,7 @@ impl PredictraMarket {
         }
         env.storage()
             .persistent()
-            .set(&DataKey::Position(event_id, buyer.clone()), &position);
+            .set(&DataKey::EventPosition(event_id, buyer.clone()), &position);
 
         env.events().publish(
             ("event_position_bought", event_id),
@@ -385,7 +399,7 @@ impl PredictraMarket {
             panic!("market is not resolved");
         }
         let outcome = event.outcome.expect("outcome");
-        let mut position = Self::get_position(&env, event_id, &claimer);
+        let mut position = Self::get_event_position(&env, event_id, &claimer);
         if position.claimed {
             panic!("already claimed");
         }
@@ -397,7 +411,7 @@ impl PredictraMarket {
         position.claimed = true;
         env.storage()
             .persistent()
-            .set(&DataKey::Position(event_id, claimer.clone()), &position);
+            .set(&DataKey::EventPosition(event_id, claimer.clone()), &position);
 
         if winning_pool == 0 || my_stake == 0 {
             return 0;
@@ -490,7 +504,7 @@ impl PredictraMarket {
             panic!("market has ended");
         }
 
-        let mut position = Self::get_position(&env, event_id, &seller);
+        let mut position = Self::get_event_position(&env, event_id, &seller);
         let stake = if is_yes {
             position.yes_amount
         } else {
@@ -510,7 +524,7 @@ impl PredictraMarket {
         env.storage().persistent().set(&DataKey::Event(event_id), &event);
         env.storage()
             .persistent()
-            .set(&DataKey::Position(event_id, seller.clone()), &position);
+            .set(&DataKey::EventPosition(event_id, seller.clone()), &position);
 
         let token = Self::token_client(&env);
         token.transfer(&env.current_contract_address(), &seller, &amount);
@@ -661,6 +675,10 @@ impl PredictraMarket {
 
     pub fn get_position_view(env: Env, market_id: u64, user: Address) -> Position {
         Self::get_position(&env, market_id, &user)
+    }
+
+    pub fn get_event_position_view(env: Env, event_id: u64, user: Address) -> Position {
+        Self::get_event_position(&env, event_id, &user)
     }
 
     pub fn compute_median(_env: Env, prices: Vec<i128>) -> i128 {
@@ -973,5 +991,11 @@ mod test {
         let event = s.client.get_event_view(&event_id).unwrap();
         assert_eq!(event.total_yes, 0);
         assert_eq!(s.token.balance(&s.alice), 10_000);
+
+        // Event positions must not collide with same-id price-market positions
+        let pos = s.client.get_event_position_view(&event_id, &s.alice);
+        assert_eq!(pos.yes_amount, 0); // fully sold
+        let res = s.client.try_sell_event_position(&s.alice, &event_id, &true, &1);
+        assert!(res.is_err()); // nothing left to sell
     }
 }

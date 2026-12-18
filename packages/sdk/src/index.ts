@@ -297,6 +297,28 @@ export class PredictraClient {
     };
   }
 
+  async getEventPosition(
+    eventId: number,
+    userAddress: string
+  ): Promise<Position | null> {
+    const raw = await this.simulateRead<Record<string, unknown>>(
+      "get_event_position_view",
+      [
+        nativeToScVal(eventId, { type: "u64" }),
+        Address.fromString(userAddress).toScVal(),
+      ]
+    );
+    if (!raw) return null;
+
+    return {
+      marketId: eventId,
+      address: userAddress,
+      yesAmount: Number(raw.yes_amount) / STELLAR_CONFIG.priceScale,
+      noAmount: Number(raw.no_amount) / STELLAR_CONFIG.priceScale,
+      claimed: Boolean(raw.claimed),
+    };
+  }
+
   async buildCreateMarketTx(params: {
     sourceAddress: string;
     assetSymbol: string;
