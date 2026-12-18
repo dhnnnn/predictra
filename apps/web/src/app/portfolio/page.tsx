@@ -1,7 +1,7 @@
 import { PredictionsClient } from "@/components/PredictionsClient";
 
 export const metadata = {
-  title: "My Predictions — Predictra",
+  title: "My Activity — Predictra",
   description: "Your on-chain positions across all Predictra markets.",
 };
 

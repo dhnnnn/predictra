@@ -76,10 +76,48 @@ export const eventRoutes = new Elysia({ prefix: "/events" })
         set.status = 404;
         return { error: "Event market not found" };
       }
-      return found;
+      const ns = (globalThis as { __STATE_KV__?: KVNamespace }).__STATE_KV__;
+      let evidenceUrl: string | null = null;
+      if (ns) {
+        try {
+          evidenceUrl = await ns.get(`events:${params.id}:resolve-note`);
+        } catch {
+          // ignore
+        }
+      }
+      return { ...found, evidenceUrl };
     },
     {
       params: t.Object({ id: t.Numeric() }),
+    }
+  )
+  .post(
+    "/:id/resolve-note",
+    async ({ params, body, set }) => {
+      // Called by the creator's browser right after resolve_event succeeds
+      // on-chain; stores the evidence URL with the event snapshot.
+      const events = await kvEvents();
+      const found = (events ?? []).find((e) => e.id === Number(params.id));
+      if (!found) {
+        set.status = 404;
+        return { error: "Event market not found" };
+      }
+      const url = (body as { evidenceUrl?: string }).evidenceUrl ?? "";
+      if (!/^https?:\/\/[^\s]+$/.test(url) || url.length > 500) {
+        set.status = 400;
+        return { error: "Invalid evidenceUrl" };
+      }
+      const ns = (globalThis as { __STATE_KV__?: KVNamespace }).__STATE_KV__;
+      if (!ns) {
+        set.status = 503;
+        return { error: "KV not configured" };
+      }
+      await ns.put(`events:${params.id}:resolve-note`, url);
+      return { ok: true, eventId: Number(params.id), evidenceUrl: url };
+    },
+    {
+      params: t.Object({ id: t.Numeric() }),
+      body: t.Object({ evidenceUrl: t.String() }),
     }
   );
 

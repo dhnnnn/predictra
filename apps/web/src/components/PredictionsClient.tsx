@@ -80,7 +80,7 @@ function StatusPill({ status, outcome }: { status: string; outcome: boolean | nu
 }
 
 /**
- * My Predictions: every on-chain position the connected wallet holds,
+ * My Activity: every on-chain position the connected wallet holds,
  * across hedging (price) markets and Polymarket-style event markets.
  * Data comes from real position views on the contract via /api/portfolio.
  */
@@ -137,8 +137,8 @@ export function PredictionsClient() {
           }}
         >
           <div>
-            <p className="eyebrow">Your on-chain record</p>
-            <h1 className="h1">My Predictions</h1>
+            <p className="eyebrow">Your on-chain activity</p>
+            <h1 className="h1">My Activity</h1>
             <p className="lead">
               Every market you&apos;ve entered — hedging positions and event
               bets — straight from the contract&apos;s position storage. Exit

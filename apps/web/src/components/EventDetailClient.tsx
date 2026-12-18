@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   buyEventPositionOnChain,
   sellEventPositionOnChain,
+  resolveEventOnChain,
+  claimEventOnChain,
   createUsdcTrustline,
 } from "@/lib/transactions";
 import { useWallet } from "@/components/WalletProvider";
@@ -31,6 +33,7 @@ export function EventDetailClient({ initialEvent }: Props) {
   const [txHash, setTxHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [trustlineSet, setTrustlineSet] = useState<boolean | null>(null);
+  const [evidenceUrl, setEvidenceUrl] = useState("");
 
   const parsedAmount = Number(amount) || 0;
 
@@ -242,6 +245,80 @@ export function EventDetailClient({ initialEvent }: Props) {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Trustline failed.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Cancelled — nothing changed."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Creator resolves after end time, citing a news/source URL as evidence.
+  const handleResolve = async (outcome: boolean) => {
+    if (!address || busy) return;
+    if (!/^https?:\/\/[^\s]+$/.test(evidenceUrl.trim())) {
+      setTxNotice("❌ Add a valid evidence URL (news article, official source) first.");
+      return;
+    }
+    setBusy(true);
+    setTxNotice("Building resolve transaction…");
+    setTxHash(null);
+    try {
+      const result = await resolveEventOnChain({
+        sourceAddress: address,
+        eventId: event.id,
+        outcome,
+        evidenceUrl: evidenceUrl.trim(),
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setEvent((prev) => ({
+          ...prev,
+          status: "Resolved",
+          outcome,
+          probability: {
+            ...prev.probability,
+          },
+        }));
+        setTxNotice(
+          `✅ Market resolved ${outcome ? "YES" : "NO"} — evidence saved. Winners can now claim.`
+        );
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Resolve did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Cancelled — nothing changed."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClaim = async () => {
+    if (!address || busy) return;
+    setBusy(true);
+    setTxNotice("Building claim transaction…");
+    setTxHash(null);
+    try {
+      const result = await claimEventOnChain({
+        sourceAddress: address,
+        eventId: event.id,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setMyStake((prev) => ({ ...prev, claimed: true }));
+        setTxNotice("✅ Payout claimed — USDC sent to your wallet.");
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Claim did not complete.";
       setTxNotice(
         msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
           ? "Cancelled — nothing changed."
@@ -480,13 +557,80 @@ export function EventDetailClient({ initialEvent }: Props) {
             )}
 
             {event.status === "Resolved" && (
-              <div className="card-soft" style={{ fontSize: "0.9rem" }}>
-                This market resolved <strong>{event.outcome ? "YES" : "NO"}</strong>.
-                {myStake.claimed
-                  ? " Your payout has been claimed."
-                  : (myStake.yes > 0 || myStake.no > 0)
-                    ? " Winners can claim proportional payouts on-chain."
+              <div className="card-soft" style={{ fontSize: "0.9rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                <span>
+                  This market resolved <strong>{event.outcome ? "YES" : "NO"}</strong>.
+                  {myStake.claimed
+                    ? " Your payout has been claimed."
                     : ""}
+                </span>
+                {!myStake.claimed && (myStake.yes > 0 || myStake.no > 0) && address && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy}
+                    onClick={() => void handleClaim()}
+                  >
+                    {busy ? "Confirming in wallet…" : "Claim Payout (on-chain)"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isCreator && !open && event.status !== "Resolved" && (
+              <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                <span style={{ fontSize: "0.85rem" }}>
+                  🏁 <strong>You created this market</strong> — it has ended.
+                  Resolve it with a news/source URL as evidence of the outcome.
+                </span>
+                <input
+                  type="url"
+                  placeholder="https://news.example.com/article…"
+                  value={evidenceUrl}
+                  onChange={(e) => setEvidenceUrl(e.target.value)}
+                  className="mono"
+                  style={{
+                    padding: "0.5rem 0.6rem",
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid var(--line-strong)",
+                    background: "var(--paper)",
+                    fontSize: "0.85rem",
+                    color: "var(--ink)",
+                  }}
+                />
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ flex: 1 }}
+                    disabled={busy || evidenceUrl.trim().length === 0}
+                    onClick={() => void handleResolve(true)}
+                  >
+                    {busy ? "…" : "Resolve YES"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{
+                      flex: 1,
+                      color: "var(--bad)",
+                      borderColor: "var(--bad)",
+                    }}
+                    disabled={busy || evidenceUrl.trim().length === 0}
+                    onClick={() => void handleResolve(false)}
+                  >
+                    {busy ? "…" : "Resolve NO"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isCreator && open && (
+              <div className="card-soft" style={{ fontSize: "0.85rem" }}>
+                🏁 You created this market. Once the end time passes, a
+                <strong> Resolve</strong> panel will appear here — you close it
+                by submitting an evidence URL (news article / official source)
+                and picking YES or NO.
               </div>
             )}
 
