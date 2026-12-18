@@ -284,7 +284,7 @@ export function StorySection() {
           <span>
             <b>Predictra</b>
             <span>
-              Market #1 · every event below happened on Stellar Testnet
+              Market #1 · settlement flow running on Stellar Testnet
             </span>
           </span>
         </div>
