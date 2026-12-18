@@ -55,7 +55,7 @@ export const eventRoutes = new Elysia({ prefix: "/events" })
       }
       const sorobanClient = await getSorobanClient();
       const position = await sorobanClient
-        .getPosition(Number(params.id), address)
+        .getEventPosition(Number(params.id), address)
         .catch(() => null);
       if (!position) {
         return { yesAmount: 0, noAmount: 0, claimed: false };
