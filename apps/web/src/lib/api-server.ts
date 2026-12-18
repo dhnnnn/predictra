@@ -101,9 +101,28 @@ export async function fetchEventServer(
   };
 }
 
-export async function fetchEventCountServer(): Promise<number> {
-  const events = await workersFetch<Array<unknown>>("/events");
-  return Array.isArray(events) ? events.length : 0;
+export async function fetchEventsServer(): Promise<
+  EventMarketWithProbability[]
+> {
+  const rows = await workersFetch<Array<Record<string, unknown>>>("/events");
+  if (!Array.isArray(rows)) return [];
+  return rows.map((e) => {
+    const totalYes = Number(e.totalYes) || 0;
+    const totalNo = Number(e.totalNo) || 0;
+    const totalPool = totalYes + totalNo;
+    const yes = totalPool > 0 ? Math.round((totalYes / totalPool) * 100) : 50;
+    return {
+      id: Number(e.id),
+      question: String(e.question),
+      creator: String(e.creator),
+      endTime: Number(e.endTime),
+      totalYes,
+      totalNo,
+      status: String(e.status),
+      outcome: (e.outcome as boolean | null) ?? null,
+      probability: { yes, no: 100 - yes, totalPool },
+    };
+  });
 }
 
 export async function fetchOracleConsensusServer(

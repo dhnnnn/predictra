@@ -6,42 +6,90 @@ const LIFECYCLE_EVENTS = [
   {
     step: "01",
     action: "create_market",
-    detail: "XLM above $0.15 · Strike 1,500,000 (1e7)",
+    detail: "XLM · strike $0.15 · hedging market #1 opened",
     status: "Confirmed",
     pillClass: "pill-good",
-    hash: "9f4e2a...8c11b3",
+    hash: "57c779abe59fe13a658aaf13e76064dd966fa1844bae2e6940a99b848e022a12",
   },
   {
     step: "02",
-    action: "buy_position",
-    detail: "10.00 Testnet USDC → YES (Parimutuel Pool)",
+    action: "create_market",
+    detail: "EUR/USD · strike 1.17 · FX hedging market #3",
     status: "Confirmed",
     pillClass: "pill-good",
-    hash: "3c1b90...4a72d8",
+    hash: "7501e2d7b60fdfad39b9b2017736b7d80589f2766f60c18a736822de911c333d",
   },
   {
     step: "03",
-    action: "resolve (Disputed)",
-    detail: "Chainlink outlier (+14,994 bps > 500 bps) → Breaker tripped",
-    status: "Paused",
-    pillClass: "pill-warn",
-    hash: "7d8a12...19ef04",
+    action: "create_market",
+    detail: "XAU/USD · strike $4,250 · commodity hedging market #4",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "5aec284caf8e7412c700cf0899b2e3859f2460995cef84148638182384450273",
   },
   {
     step: "04",
-    action: "resolve (Consensus)",
-    detail: "Spread 121 bps <= 500 bps · Median $0.165 >= $0.15 → YES",
-    status: "Resolved",
+    action: "buy_position",
+    detail: "YES position funded with Testnet USDC (market #1)",
+    status: "Confirmed",
     pillClass: "pill-good",
-    hash: "5b2c77...e041a9",
+    hash: "dc1fee49401b0e4c784c27c4a5b15bf744524b682cecd33fc729abfa6f9e812c",
   },
   {
     step: "05",
+    action: "create_event_market",
+    detail: "Community event #12 opened by its creator",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "f6e6a2b37d2839520c4bd20f43b4d696a3e3d1e8962ee5b1e820e0478e48711b",
+  },
+  {
+    step: "06",
+    action: "sell_event_position",
+    detail: "Exit anytime: community-event YES stake sold at par",
+    status: "Exited",
+    pillClass: "pill-slate",
+    hash: "edb2b169a3510d19896ff1ed41cc9e59ab0a94ec9ade0ca6483c79da7092a55f",
+  },
+  {
+    step: "07",
+    action: "create_market",
+    detail: "XLM · strike $0.15 · settlement-proof market #5",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "3ef48ba22eff04924497530cd92c7a2b7d1521b51c19d028369e43901958e31a",
+  },
+  {
+    step: "08",
+    action: "buy_position",
+    detail: "5.00 Testnet USDC → YES (market #5)",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "6bffe30741d03e4fde89a087df4d9d3aafc0358dff56364d593eb3f2e38454ba",
+  },
+  {
+    step: "09",
+    action: "resolve (consensus)",
+    detail: "Median $0.165 ≥ $0.15 · spread 0 bps → YES (market #5)",
+    status: "Resolved",
+    pillClass: "pill-good",
+    hash: "276e5b3fee63332c13e325af943c210d577177e81f5a4852d042a14ea5140ac1",
+  },
+  {
+    step: "10",
     action: "claim",
-    detail: "Proportional parimutuel payout transferred to winner",
+    detail: "5.00 USDC principal returned · payout enforced on-chain",
     status: "Settled",
     pillClass: "pill-good",
-    hash: "1a6f33...c820f1",
+    hash: "a018673f23a93050ccf61817012713f3407fa4b5a3ae86c88e2782fb53613682",
+  },
+  {
+    step: "11",
+    action: "resolve (Disputed)",
+    detail: "Spread 5,757 bps > 500 bps → circuit breaker tripped (market #6)",
+    status: "Paused",
+    pillClass: "pill-warn",
+    hash: "e5fbc55be5580761d82a15e937f967d7728723bf8c2f649526adfedd5aa44ff2",
   },
 ];
 
@@ -103,10 +151,11 @@ export default function ProofPage() {
           >
             <div>
               <h2 className="h2" style={{ marginBottom: "0.15rem" }}>
-                60-Second Resolution &amp; Circuit Breaker Ledger
+                On-chain Activity Ledger
               </h2>
               <p className="muted" style={{ margin: 0, fontSize: "0.875rem" }}>
-                Step-by-step state transitions verified by{" "}
+                Actual Testnet transactions for market creation, positions,
+                median resolution, circuit breaker, and payouts — verified by{" "}
                 <span className="mono">predictra-market</span>.
               </p>
             </div>

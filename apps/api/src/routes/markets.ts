@@ -7,6 +7,15 @@ import {
 import { env } from "../config/env";
 import { getSorobanClient } from "../services/soroban";
 
+/**
+ * Markets that are no longer part of the public catalogue. Their on-chain
+ * state is immutable, so the old ETH demo (strike $10) is hidden and the
+ * hedging list now carries the live EUR/USD and Gold examples instead.
+ * Ids 5 and 6 are short-lived settlement-proof markets used by the Proof
+ * ledger; they end and resolve before the demo and must not clutter the list.
+ */
+const HIDDEN_MARKET_IDS = new Set([2, 5, 6]);
+
 const SEED_MARKETS: Market[] = [
   {
     id: 1,
@@ -69,10 +78,21 @@ function toLiveMarket(
       : String(strike);
   const symbol = raw.assetSymbol.toUpperCase();
   const category: Market["category"] =
-    symbol === "EURUSD" ? "FX" : symbol === "BTC" || symbol === "XLM" ? "Crypto" : "Commodity";
+    symbol === "EURUSD"
+      ? "FX"
+      : ["BTC", "XLM", "ETH", "SOL"].includes(symbol)
+        ? "Crypto"
+        : "Commodity";
+  const label =
+    symbol === "EURUSD"
+      ? "EUR/USD"
+      : symbol === "XAUUSD"
+        ? "Gold (XAU/USD)"
+        : symbol;
+  const prefix = symbol === "EURUSD" ? "" : "$";
   return {
     id: raw.id,
-    title: `${symbol} above $${strikeLabel} by market end?`,
+    title: `${label} above ${prefix}${strikeLabel} by market end?`,
     category,
     assetSymbol: symbol,
     strikePrice: raw.strikePrice,
@@ -104,10 +124,17 @@ export const marketRoutes = new Elysia({ prefix: "/markets" })
       if (fromChain) base.push(fromChain);
     }
     const merged = base.length > 0 ? base : SEED_MARKETS;
-    return merged.sort((a, b) => a.id - b.id).map(withProb);
+    return merged
+      .filter((m) => !HIDDEN_MARKET_IDS.has(m.id))
+      .sort((a, b) => a.id - b.id)
+      .map(withProb);
   })
   .get("/:id", async ({ params, set }) => {
     const id = Number(params.id);
+    if (HIDDEN_MARKET_IDS.has(id)) {
+      set.status = 404;
+      return { error: "Market not found" };
+    }
     const live = await kvSnapshot();
     const market = (live ?? SEED_MARKETS).find((m) => m.id === id);
     if (!market && env.marketContractId) {

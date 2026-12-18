@@ -18,7 +18,7 @@ const STEPS: Step[] = [
     title: "A market opens",
     line: "Strike, feeds, tolerance — fixed up front.",
     say: "Creating the market writes everything into the contract: the strike, the three oracle feeds, and the 500 bps tolerance. Nothing about settlement can be changed later, not even by the deployer.",
-    event: "created · market #1",
+    event: "created · hedging market",
     stamp: { text: "Open", tone: "good", sub: "strike $0.15 · 3 feeds" },
     foot: "Funded with Testnet USDC",
   },
@@ -26,9 +26,9 @@ const STEPS: Step[] = [
     title: "You buy a side",
     line: "USDC into the parimutuel pool.",
     say: "Buying YES or NO is one USDC transfer into the pool. Your odds come from the ratio of the pool — set by other traders, not by a bookmaker — and the contract, not an exchange, holds the money.",
-    event: "buy_position(YES, 25 USDC)",
+    event: "buy_position(YES · Testnet USDC)",
     stamp: { text: "Taken", tone: "good" },
-    foot: "Pool: 412 USDC",
+    foot: "Pool: parimutuel USDC",
   },
   {
     title: "Oracle reads once",
@@ -40,9 +40,9 @@ const STEPS: Step[] = [
   },
   {
     title: "Breaker trips",
-    line: "Spread 14,994 bps > 500 bps. Paused.",
+    line: "Spread 5,757 bps > 500 bps. Paused.",
     say: "The contract measured the spread between feeds itself and refused to settle while it exceeds tolerance. The market enters Disputed status: no payouts can move, and the deployer can't override the pause.",
-    event: "CircuitBreaker(14,994 bps)",
+    event: "CircuitBreaker(5,757 bps)",
     stamp: { text: "Paused", tone: "warn", sub: "spread exceeds 500 bps" },
     foot: "Dispute window opens",
   },
@@ -58,7 +58,7 @@ const STEPS: Step[] = [
     title: "Winners claim",
     line: "Payout enforced by Soroban, nothing manual.",
     say: "Winners claim their share of the pool directly from the contract. Open the resolution on Stellar Expert: the median, the spread, and the outcome are all in the transaction itself. This is what enforced settlement looks like.",
-    event: "claim() → 47.2 USDC",
+    event: "claim() → proportional payout",
     stamp: { text: "Settled", tone: "good", sub: "enforced on chain" },
     foot: "Back to normal",
   },
@@ -103,17 +103,17 @@ export function TimelineSection() {
           ))}
         </div>
         <a className="btn btn-primary lg" href="/markets/17wdrqp" style={{ alignSelf: "flex-start" }}>
-          Run all six yourself →
+          Open the live market →
         </a>
       </div>
 
       <div className="stage" role="tabpanel" aria-live="polite">
         <div className="row between">
           <span className="small muted">Step {i + 1} of {STEPS.length}</span>
-          <span className="tiny muted">real, on Stellar testnet</span>
+          <span className="tiny muted">contract logic, Stellar testnet</span>
         </div>
         <div className="receipt wide" key={`r-${i}`}>
-          <div className="rc-h">Resolution order · market #1</div>
+          <div className="rc-h">Resolution order · walkthrough</div>
           <div className="rc-s">XLM / USD · strike $0.15 · max spread 500 bps</div>
           <hr />
           {STEPS.slice(0, i + 1).map((st, n) => (
@@ -131,7 +131,7 @@ export function TimelineSection() {
           <hr />
           <div className="rc-l">
             <span>{s.foot}</span>
-            <span>0x4b62…a108</span>
+            <span>recorded on-chain</span>
           </div>
           {s.stamp ? (
             <span key={`st-${i}`} className={`ink-stamp ${s.stamp.tone} stamp-in`}>
@@ -147,7 +147,7 @@ export function TimelineSection() {
           style={{ color: "inherit", textDecoration: "none" }}
         >
           <span>On chain: <code>{s.event}</code></span>
-          <span>0x4b62…a108 ↗</span>
+          <span>Proof ledger ↗</span>
         </a>
       </div>
     </div>
@@ -160,9 +160,9 @@ export function TimelineHead() {
       <div className="section-head">
         <h2 className="h1">One real market, start to finish.</h2>
         <p>
-          Six steps of market #1 on Stellar Testnet. Each line on the receipt is
-          a contract call you can open, including the resolution the breaker
-          refused.
+          Six steps of a price market on Stellar Testnet. Each line maps to a
+          contract call; the Proof ledger links the real testnet transactions
+          behind the settlement flow.
         </p>
       </div>
     </Reveal>

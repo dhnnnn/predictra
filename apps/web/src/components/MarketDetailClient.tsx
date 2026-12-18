@@ -368,6 +368,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
             }}
           >
             <span className="pill pill-slate mono">{market.category}</span>
+            <span className="pill">Oracle-settled</span>
             <span
               className={`pill ${
                 market.status === "Disputed"

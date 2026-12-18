@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
 import { eventSlug } from "@/lib/slug";
 import { fmtNum } from "@/lib/format";
+import { isListableEvent } from "@/lib/protocol-stats";
 
 interface EventMarket {
   id: number;
@@ -18,9 +19,9 @@ interface EventMarket {
 }
 
 /**
- * Polymarket-style event markets list: free-form yes/no questions with a
- * parimutuel pool. Each card links to the full detail page where the
- * buy / exit-anytime / claim flow lives — same pattern as hedging markets.
+ * Community events list: free-form yes/no questions with a parimutuel pool,
+ * resolved by their creator with evidence. Each card links to the detail
+ * page where the buy / exit-anytime / claim flow lives.
  */
 export function EventsSection() {
   const [events, setEvents] = useState<EventMarket[]>([]);
@@ -60,11 +61,14 @@ export function EventsSection() {
     );
   }
 
-  if (events.length === 0) {
+  const listable = events.filter((e) => isListableEvent(e, Date.now()));
+
+  if (listable.length === 0) {
     return (
       <Reveal>
         <p className="muted" style={{ fontSize: "0.9rem" }}>
-          No event markets yet — create the first one with the button above!
+          No live community events right now — create the first one with the
+          button above!
         </p>
       </Reveal>
     );
@@ -84,7 +88,7 @@ export function EventsSection() {
 
   return (
     <div className="grid-2" aria-label="Event market list">
-      {events.map((event, i) => {
+      {listable.map((event, i) => {
         const pct = yesPct(event);
         const ended = event.status !== "Open";
         return (
@@ -109,6 +113,7 @@ export function EventsSection() {
                 }}
               >
                 <span className="pill">Event #{event.id}</span>
+                <span className="pill">Creator-resolved</span>
                 <span className={`pill ${event.status === "Open" ? "pill-good" : ""}`}>
                   {ended
                     ? event.outcome === null

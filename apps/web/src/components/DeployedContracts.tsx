@@ -40,8 +40,9 @@ export function DeployedContracts() {
             Live on Stellar Testnet
           </h2>
           <p className="muted" style={{ margin: 0, fontSize: "0.875rem" }}>
-            Deployed with stellar-cli v30.1.0 — these are real contract
-            instances, not mocks.
+            Deployed with stellar-cli v30.1.0 — real contract instances. The
+            oracle entry is an honest mock feed used to demonstrate the
+            circuit breaker on Testnet.
           </p>
         </div>
         <span className="pill pill-good">

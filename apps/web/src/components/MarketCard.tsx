@@ -42,7 +42,10 @@ export function MarketCard({ market }: { market: MarketWithProbability }) {
           gap: "0.5rem",
         }}
       >
-        <span className="pill pill-slate mono">{market.category}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+          <span className="pill pill-slate mono">{market.category}</span>
+          <span className="pill">Oracle-settled</span>
+        </span>
         <span className={statusPillClass(market.status)}>
           {market.status === "Open" && <span className="dot live" />}
           {market.status}

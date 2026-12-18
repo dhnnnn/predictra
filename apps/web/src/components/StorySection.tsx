@@ -42,7 +42,7 @@ function PhoneNotifs() {
       tone: "bad",
       body: (
         <>
-          Reading <b>DEVIATED</b>: $0.26 vs median $0.165. Spread 14,994 bps
+          Reading <b>DEVIATED</b>: $0.26 vs median $0.165. Spread 5,757 bps
           exceeds 500 bps tolerance.
         </>
       ),
@@ -65,7 +65,7 @@ function PhoneNotifs() {
       body: (
         <>
           Consensus restored (121 bps). Median $0.165 ≥ strike $0.15 →{" "}
-          <b>YES wins</b>. <a href="/proof">tx 0x4b62…a108 ↗</a>
+          <b>YES wins</b>. <a href="/proof">View the on-chain ledger ↗</a>
         </>
       ),
     },
@@ -75,8 +75,8 @@ function PhoneNotifs() {
       tone: "warn",
       body: (
         <>
-          Market #2 settles tomorrow (25 USDC pool). Two of three feeds agree so
-          far — top up before the window closes.
+          Market settles tomorrow. Two of three feeds agree so far — top up
+          before the window closes.
         </>
       ),
     },
@@ -166,7 +166,7 @@ function Receipt() {
       <div className="receipt-row" style={{ ["--i" as string]: rows.length }}>
         <span>Resolution proof</span>
         <a href="/proof" className="receipt-link">
-          0x4b62…a108 ↗
+          View ledger ↗
         </a>
       </div>
       <div className="stamp-signed">Settled</div>
@@ -188,7 +188,7 @@ function BotMockup() {
       <div className="tg-msg">
         <b>Resolution paused</b>
         <p>
-          Chainlink deviated to $0.26 (14,994 bps &gt; 500 bps). Market is in
+          Chainlink deviated to $0.26 (5,757 bps &gt; 500 bps). Market is in
           Disputed status while other feeds hold the median.
         </p>
         <span className="tg-btn">View breaker state</span>

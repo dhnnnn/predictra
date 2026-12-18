@@ -9,7 +9,9 @@ import {
 const BASE_PRICES: Record<string, number> = {
   XLM: 0.165,
   BTC: 98500,
-  EURUSD: 1.095,
+  ETH: 3400,
+  EURUSD: 1.16,
+  XAUUSD: 4200,
 };
 
 const simulatedDeviations = new Map<string, number>();
