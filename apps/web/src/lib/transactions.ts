@@ -12,6 +12,7 @@
 
 import { Networks } from "@creit.tech/stellar-wallets-kit/types";
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
+import { ensureKit } from "@/lib/walletKit";
 
 /** Submit a signed XDR via the internal proxy and wait for confirmation. */
 async function submitSignedXdr(signedXdr: string): Promise<{
@@ -66,6 +67,7 @@ export async function buyPositionOnChain(params: BuyParams): Promise<{
   const { xdr } = (await buildRes.json()) as { xdr: string };
 
   // 2. Wallet sign (real confirmation popup — user can reject here)
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,
@@ -91,6 +93,7 @@ export async function claimOnChain(params: {
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,
@@ -119,6 +122,7 @@ export async function createUsdcTrustline(sourceAddress: string): Promise<{
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: sourceAddress,
@@ -153,6 +157,7 @@ export async function createMarketOnChain(
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,
@@ -182,6 +187,7 @@ export async function createEventMarketOnChain(
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,
@@ -208,6 +214,7 @@ export async function buyEventPositionOnChain(params: {
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,
@@ -234,6 +241,7 @@ export async function sellPositionOnChain(params: {
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,
@@ -260,6 +268,7 @@ export async function sellEventPositionOnChain(params: {
     throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
   }
   const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
     networkPassphrase: Networks.TESTNET,
     address: params.sourceAddress,

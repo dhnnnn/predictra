@@ -13,12 +13,7 @@ import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
 import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
 import { Networks } from "@creit.tech/stellar-wallets-kit/types";
 import { selectedModuleId } from "@creit.tech/stellar-wallets-kit/state";
-
-// Configure the kit once: every SEP-43 wallet + Freighter, Testnet by default.
-StellarWalletsKit.init({
-  modules: defaultModules(),
-  network: Networks.TESTNET,
-});
+import { ensureKit } from "@/lib/walletKit";
 
 const ADDR_KEY = "predictra.address";
 const WALLET_KEY = "predictra.wallet";
@@ -48,6 +43,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const savedWallet = localStorage.getItem(WALLET_KEY);
     if (savedAddr && savedWallet) {
       try {
+        ensureKit();
         StellarWalletsKit.setWallet(savedWallet);
         setAddress(savedAddr);
         setWalletId(savedWallet);
@@ -61,6 +57,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(async () => {
     setConnecting(true);
     try {
+      ensureKit();
       // Opens the kit modal: user picks Freighter / xBull / Lobstr / Hana /
       // MetaMask (Snap) / … and approves access. Resolves with the address.
       const { address: a } = await StellarWalletsKit.authModal();
@@ -80,6 +77,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(async () => {
     try {
+      ensureKit();
       await StellarWalletsKit.disconnect();
     } catch {
       // ignore
