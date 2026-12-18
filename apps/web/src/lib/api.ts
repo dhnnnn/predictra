@@ -140,7 +140,7 @@ export function buildFallbackConsensus(
   };
 }
 
-function toMarketWithProb(m: Market): MarketWithProbability {
+export function toMarketWithProb(m: Market): MarketWithProbability {
   const { yesPct, noPct } = computeImpliedProbability(m.totalYes, m.totalNo);
   return {
     ...m,
