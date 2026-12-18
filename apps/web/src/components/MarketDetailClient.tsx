@@ -22,6 +22,7 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
 import { ProbabilityChart } from "@/components/ProbabilityChart";
+import { fmtNum, fmtPrice } from "@/lib/format";
 
 interface Props {
   initialMarket: MarketWithProbability;
@@ -39,6 +40,13 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
   const [txHash, setTxHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [trustlineSet, setTrustlineSet] = useState<boolean | null>(null);
+  // `Date.now()` differs between server render and hydration, so the end-time
+  // gate is only evaluated once mounted.
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Check whether the connected wallet already has a USDC trustline, via
   // Horizon (public read, no auth needed). null = unknown/not checked.
@@ -99,6 +107,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
 
   const prob = computeImpliedProbability(market.totalYes, market.totalNo);
   const totalPool = market.totalYes + market.totalNo;
+  const ended = mounted && market.endTime * 1000 <= Date.now();
   const parsedAmount = Math.max(0, Number(amount) || 0);
 
   const estPayout = (() => {
@@ -376,7 +385,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
             {market.title}
           </h1>
           <p className="muted mono" style={{ margin: 0, fontSize: "0.85rem" }}>
-            Asset: {market.assetSymbol} · Strike: ${market.strikePrice.toLocaleString()} · Pool: {totalPool.toLocaleString()} USDC
+            Asset: {market.assetSymbol} · Strike: ${fmtNum(market.strikePrice)} · Pool: {fmtNum(totalPool)} USDC
           </p>
         </div>
       </Reveal>
@@ -472,7 +481,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                         }}
                       >
                         <span className="mono" style={{ fontWeight: 600 }}>
-                          ${r.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}
+                          ${fmtPrice(r.price)}
                         </span>
                         <span
                           className={`pill mono ${
@@ -500,9 +509,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                   <span className="muted">Computed Median</span>
                   <strong>
                     $
-                    {oracle.medianPrice.toLocaleString(undefined, {
-                      maximumFractionDigits: 4,
-                    })}
+                    {fmtPrice(oracle.medianPrice)}
                   </strong>
                 </div>
                 <div className="kv mono">
@@ -668,81 +675,10 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
 
             {(userPosition.yes > 0 || userPosition.no > 0) &&
               market.status === "Open" && (
-                <div
-                  className="card-soft"
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.5rem",
-                  }}
-                >
-                  <span style={{ fontSize: "0.85rem" }}>
-                    🔁 <strong>Exit anytime</strong> — sell stake back at par
-                    before the market ends (you give up upside for liquidity;
-                    remaining winners&apos; payout ratio improves).
-                  </span>
-                  {(
-                    [
-                      { isYes: true, stake: userPosition.yes, label: "YES" },
-                      { isYes: false, stake: userPosition.no, label: "NO" },
-                    ] as const
-                  )
-                    .filter((s) => s.stake > 0)
-                    .map((s) => (
-                      <div
-                        key={s.label}
-                        style={{
-                          display: "flex",
-                          gap: "0.5rem",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <span
-                          className="pill"
-                          style={{
-                            color: s.isYes ? "var(--good)" : "var(--bad)",
-                            background: s.isYes ? "var(--good-bg)" : "var(--bad-bg)",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {s.label} {s.stake} USDC
-                        </span>
-                        <input
-                          type="number"
-                          min="1"
-                          step="1"
-                          max={s.stake}
-                          placeholder={`Max ${s.stake}`}
-                          value={sellSide === s.label ? sellAmount : ""}
-                          onFocus={() => setSellSide(s.label)}
-                          onChange={(e) => {
-                            setSellSide(s.label);
-                            setSellAmount(e.target.value);
-                          }}
-                          className="mono"
-                          style={{
-                            flex: 1,
-                            minWidth: "90px",
-                            padding: "0.5rem 0.6rem",
-                            borderRadius: "var(--radius-sm)",
-                            border: "1px solid var(--line-strong)",
-                            background: "var(--paper)",
-                            fontSize: "0.9rem",
-                            color: "var(--ink)",
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={busy || sellSide !== s.label || Number(sellAmount) <= 0}
-                          onClick={() => void handleSell(s.isYes, s.stake, s.label)}
-                        >
-                          {busy && sellSide === s.label ? "…" : `Sell ${s.label}`}
-                        </button>
-                      </div>
-                    ))}
-                </div>
+                <p className="muted" style={{ fontSize: "0.78rem", margin: 0 }}>
+                  🔁 <strong>Exit anytime</strong> — your stake can be sold back
+                  at par in the Exit panel below.
+                </p>
               )}
             {!address && (
               <p className="muted" style={{ fontSize: "0.78rem", margin: 0 }}>
@@ -774,13 +710,9 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
                 type="button"
                 className="btn"
                 style={{ flex: 1 }}
-                disabled={
-                  busy ||
-                  market.status === "Resolved" ||
-                  market.endTime * 1000 > Date.now()
-                }
+                disabled={busy || market.status === "Resolved" || !ended}
                 title={
-                  market.endTime * 1000 > Date.now()
+                  !ended
                     ? "Available after the market end time"
                     : "Settle with the median of live oracle prices"
                 }
@@ -788,7 +720,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
               >
                 {busy
                   ? "…"
-                  : market.endTime * 1000 > Date.now()
+                  : !ended
                     ? "Resolve (after end)"
                     : "Resolve Market"}
               </button>
@@ -806,6 +738,93 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
             {txNotice && <div className="note mono">{txNotice}</div>}          </aside>
         </Reveal>
       </div>
+
+      {market.status === "Open" &&
+        (userPosition.yes > 0 || userPosition.no > 0) && (
+          <Reveal delay={160}>
+            <section
+              className="card"
+              style={{
+                marginTop: "1.5rem",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.85rem",
+              }}
+            >
+              <div>
+                <h2 className="h2" style={{ marginBottom: "0.35rem" }}>
+                  Exit Anytime
+                </h2>
+                <p className="muted" style={{ fontSize: "0.85rem", margin: 0 }}>
+                  Sell part or all of your stake back at par while the market is
+                  open. You give up the upside for liquidity — the remaining
+                  winners&apos; payout ratio improves.
+                </p>
+              </div>
+              {(
+                [
+                  { isYes: true, stake: userPosition.yes, label: "YES" },
+                  { isYes: false, stake: userPosition.no, label: "NO" },
+                ] as const
+              )
+                .filter((s) => s.stake > 0)
+                .map((s) => (
+                  <div
+                    key={s.label}
+                    style={{
+                      display: "flex",
+                      gap: "0.5rem",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span
+                      className="pill"
+                      style={{
+                        color: s.isYes ? "var(--good)" : "var(--bad)",
+                        background: s.isYes ? "var(--good-bg)" : "var(--bad-bg)",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {s.label} {fmtNum(s.stake)} USDC
+                    </span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      max={s.stake}
+                      placeholder={`Max ${fmtNum(s.stake)}`}
+                      value={sellSide === s.label ? sellAmount : ""}
+                      onFocus={() => setSellSide(s.label)}
+                      onChange={(e) => {
+                        setSellSide(s.label);
+                        setSellAmount(e.target.value);
+                      }}
+                      className="mono"
+                      style={{
+                        flex: 1,
+                        minWidth: "90px",
+                        padding: "0.5rem 0.6rem",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid var(--line-strong)",
+                        background: "var(--paper)",
+                        fontSize: "0.9rem",
+                        color: "var(--ink)",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy || sellSide !== s.label || Number(sellAmount) <= 0}
+                      onClick={() => void handleSell(s.isYes, s.stake, s.label)}
+                    >
+                      {busy && sellSide === s.label ? "…" : `Sell ${s.label}`}
+                    </button>
+                  </div>
+                ))}
+            </section>
+          </Reveal>
+        )}
     </div>
   );
 }
