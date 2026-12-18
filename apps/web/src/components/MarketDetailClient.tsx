@@ -302,7 +302,7 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
       <Reveal>
         <div>
           <Link
-            href="/"
+            href="/markets"
             className="muted mono"
             style={{ fontSize: "0.82rem", display: "inline-block", marginBottom: "0.75rem" }}
           >

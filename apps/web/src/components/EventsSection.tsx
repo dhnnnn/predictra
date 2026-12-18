@@ -132,17 +132,9 @@ export function EventsSection() {
                   </span>
                   <span style={{ color: "var(--bad, #c62828)" }}>NO {100 - pct}%</span>
                 </div>
-                <div
-                  style={{
-                    height: "8px",
-                    borderRadius: "4px",
-                    overflow: "hidden",
-                    display: "flex",
-                    background: "var(--line)",
-                  }}
-                >
-                  <div style={{ width: `${pct}%`, background: "var(--good, #2e7d32)" }} />
-                  <div style={{ width: `${100 - pct}%`, background: "var(--bad, #c62828)" }} />
+                <div className="prob-bar" style={{ height: "8px" }}>
+                  <div className="prob-yes" style={{ width: `${pct}%` }} />
+                  <div className="prob-no" style={{ width: `${100 - pct}%` }} />
                 </div>
               </div>
               <div
