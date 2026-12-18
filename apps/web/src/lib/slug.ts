@@ -24,3 +24,16 @@ export function slugToMarketId(slug: string): number | null {
   const id = Math.imul(h, K_INV) >>> 0;
   return id > 0 ? id : null;
 }
+
+/**
+ * Event market slugs are the market slug with an "e" prefix, so a price
+ * market and an event market with the same numeric id never share a URL.
+ */
+export function eventSlug(id: number): string {
+  return `e${marketSlug(id)}`;
+}
+
+export function slugToEventId(slug: string): number | null {
+  if (!slug.startsWith("e")) return null;
+  return slugToMarketId(slug.slice(1));
+}
