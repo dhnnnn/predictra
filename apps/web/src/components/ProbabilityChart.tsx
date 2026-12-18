@@ -86,19 +86,6 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
     ];
   }, [points, currentYes, mounted]);
 
-  const innerW = W - PAD.left - PAD.right;
-  const innerH = H - PAD.top - PAD.bottom;
-  const t0 = series[0].t;
-  const t1 = series[series.length - 1].t;
-  const x = (t: number) =>
-    PAD.left + (t1 === t0 ? innerW : ((t - t0) / (t1 - t0)) * innerW);
-  const y = (pct: number) => PAD.top + innerH - (pct / 100) * innerH;
-
-  const path = (pick: (p: HistoryPoint) => number) =>
-    series
-      .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.t).toFixed(1)},${y(pick(p)).toFixed(1)}`)
-      .join(" ");
-
   if (series.length === 0) {
     return (
       <div
@@ -117,6 +104,19 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
       </div>
     );
   }
+
+  const innerW = W - PAD.left - PAD.right;
+  const innerH = H - PAD.top - PAD.bottom;
+  const t0 = series[0].t;
+  const t1 = series[series.length - 1].t;
+  const x = (t: number) =>
+    PAD.left + (t1 === t0 ? innerW : ((t - t0) / (t1 - t0)) * innerW);
+  const y = (pct: number) => PAD.top + innerH - (pct / 100) * innerH;
+
+  const path = (pick: (p: HistoryPoint) => number) =>
+    series
+      .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.t).toFixed(1)},${y(pick(p)).toFixed(1)}`)
+      .join(" ");
 
   const last = series[series.length - 1];
   const first = series[0];
