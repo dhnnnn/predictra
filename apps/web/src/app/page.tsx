@@ -7,6 +7,9 @@ import { TimelineSection, TimelineHead } from "@/components/TimelineSection";
 import { ChainRules } from "@/components/ChainRules";
 import { computeProtocolStats } from "@/lib/protocol-stats";
 
+// Live protocol stats: never freeze them into the build output.
+export const revalidate = 0;
+
 export default async function HomePage() {
   const [markets, events] = await Promise.all([
     fetchMarketsServer(),
