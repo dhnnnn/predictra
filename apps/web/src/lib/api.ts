@@ -28,6 +28,19 @@ export interface MarketWithProbability extends Market {
  */
 const API_BASE = "/api";
 
+/**
+ * Base URL for data fetches. In the browser a relative /api path works; in
+ * Server Components (Node runtime) fetch() requires an absolute URL, so we
+ * build one from Vercel's VERCEL_URL (falling back to local dev).
+ */
+function apiBase(): string {
+  if (typeof window !== "undefined") return API_BASE;
+  const vercelUrl = process.env.VERCEL_URL;
+  return vercelUrl
+    ? `https://${vercelUrl}/api`
+    : "http://localhost:3000/api";
+}
+
 export const FALLBACK_MARKETS: Market[] = [
   {
     id: 1,
@@ -142,7 +155,7 @@ function toMarketWithProb(m: Market): MarketWithProbability {
 export async function fetchMarkets(): Promise<MarketWithProbability[]> {
   if (API_BASE) {
     try {
-      const res = await fetch(`${API_BASE}/markets`, { cache: "no-store" });
+      const res = await fetch(`${apiBase()}/markets`, { cache: "no-store" });
       if (res.ok) {
         const rows = (await res.json()) as Array<
           Market & { probability: { yesPct?: number; noPct?: number; yes?: number; no?: number; totalPool?: number } }
@@ -168,7 +181,7 @@ export async function fetchMarket(
 ): Promise<MarketWithProbability | null> {
   if (API_BASE) {
     try {
-      const res = await fetch(`${API_BASE}/markets/${id}`, { cache: "no-store" });
+      const res = await fetch(`${apiBase()}/markets/${id}`, { cache: "no-store" });
       if (res.ok) {
         const m = (await res.json()) as Market & {
           probability: { yesPct?: number; noPct?: number; yes?: number; no?: number; totalPool?: number };
@@ -212,7 +225,7 @@ export async function fetchEvent(
 ): Promise<EventMarketWithProbability | null> {
   if (API_BASE) {
     try {
-      const res = await fetch(`${API_BASE}/events/${id}`, { cache: "no-store" });
+      const res = await fetch(`${apiBase()}/events/${id}`, { cache: "no-store" });
       if (res.ok) {
         const e = (await res.json()) as Omit<
           EventMarketWithProbability,
@@ -237,9 +250,10 @@ export async function fetchEvent(
 
 export async function fetchOracleConsensus(
   assetSymbol: string
-): Promise<OracleConsensus> {  if (API_BASE) {
+): Promise<OracleConsensus> {
+  if (API_BASE) {
     try {
-      const res = await fetch(`${API_BASE}/oracles/${assetSymbol}`, {
+      const res = await fetch(`${apiBase()}/oracles/${assetSymbol}`, {
         cache: "no-store",
       });
       if (res.ok) return res.json();
@@ -256,7 +270,7 @@ export async function simulateOracleDeviation(
 ): Promise<OracleConsensus> {
   if (API_BASE) {
     try {
-      const res = await fetch(`${API_BASE}/oracles/simulate-deviation`, {
+      const res = await fetch(`${apiBase()}/oracles/simulate-deviation`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ assetSymbol, multiplier }),
