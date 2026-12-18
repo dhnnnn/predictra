@@ -90,8 +90,8 @@ interface HistoryPoint {
   no: number;
 }
 
-const HISTORY_BUCKET_MS = 5 * 60 * 1000;
-const HISTORY_MAX_POINTS = 2016; // 7 days at a 5-minute bucket
+const HISTORY_BUCKET_MS = 60 * 1000;
+const HISTORY_MAX_POINTS = 2880; // 2 days at a 1-minute bucket
 
 function pct(yes: number, no: number): HistoryPoint["yes"] {
   const total = yes + no;

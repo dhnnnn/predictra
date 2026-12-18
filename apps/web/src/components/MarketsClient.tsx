@@ -8,6 +8,7 @@ import { Reveal } from "@/components/Reveal";
 import { CreateMarketModal } from "@/components/CreateMarketModal";
 import { EventsSection } from "@/components/EventsSection";
 import { useWallet } from "@/components/WalletProvider";
+import { fmtNum } from "@/lib/format";
 
 const CATEGORIES: Array<"All" | MarketCategory> = [
   "All",
@@ -53,7 +54,7 @@ export function MarketsClient({
           </div>
           <div className="card">
             <div className="kpi-label">Total Pool TVL</div>
-            <div className="kpi-value">${totalTvl.toLocaleString()}</div>
+            <div className="kpi-value">${fmtNum(totalTvl)}</div>
             <div className="kpi-sub">Testnet USDC settled</div>
           </div>
           <div className="card">

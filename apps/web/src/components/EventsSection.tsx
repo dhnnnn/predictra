@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
 import { eventSlug } from "@/lib/slug";
+import { fmtNum } from "@/lib/format";
 
 interface EventMarket {
   id: number;
@@ -27,7 +28,8 @@ export function EventsSection() {
 
   useEffect(() => {
     let cancelled = false;
-    const load = () =>
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
       fetch("/api/events", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : []))
         .then((rows: EventMarket[]) => {
@@ -39,6 +41,7 @@ export function EventsSection() {
         .catch(() => {
           if (!cancelled) setLoading(false);
         });
+    };
     load();
     const t = setInterval(load, 30_000);
     return () => {
@@ -128,7 +131,7 @@ export function EventsSection() {
                 >
                   <span style={{ color: "var(--good, #2e7d32)" }}>YES {pct}%</span>
                   <span className="muted mono">
-                    Pool: {total(event).toLocaleString()} USDC
+                    Pool: {fmtNum(total(event))} USDC
                   </span>
                   <span style={{ color: "var(--bad, #c62828)" }}>NO {100 - pct}%</span>
                 </div>

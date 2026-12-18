@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { MarketWithProbability } from "@/lib/api";
 import { marketSlug } from "@/lib/slug";
+import { fmtNum } from "@/lib/format";
 
 function formatCountdown(endTime: number): string {
   const diff = endTime - Math.floor(Date.now() / 1000);
@@ -53,7 +54,7 @@ export function MarketCard({ market }: { market: MarketWithProbability }) {
           {market.title}
         </h3>
         <div className="muted mono" style={{ fontSize: "0.78rem" }}>
-          Strike: {market.strikePrice.toLocaleString()} · {market.assetSymbol}
+          Strike: {fmtNum(market.strikePrice)} · {market.assetSymbol}
         </div>
       </div>
 
@@ -84,9 +85,11 @@ export function MarketCard({ market }: { market: MarketWithProbability }) {
         }}
       >
         <span className="mono">
-          Pool: {totalPool.toLocaleString()} USDC
+          Pool: {fmtNum(totalPool)} USDC
         </span>
-        <span className="mono">{formatCountdown(market.endTime)}</span>
+        <span className="mono" suppressHydrationWarning>
+          {formatCountdown(market.endTime)}
+        </span>
       </div>
     </Link>
   );

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
 import { useWallet, shortAddr } from "@/components/WalletProvider";
 import { marketSlug, eventSlug } from "@/lib/slug";
+import { fmtNum } from "@/lib/format";
 
 interface PricePosition {
   marketId: number;
@@ -109,7 +110,8 @@ export function PredictionsClient() {
     }
     let cancelled = false;
     setLoading(true);
-    const load = () =>
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
       fetch(`/api/portfolio/${address}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d: (PortfolioData & { error?: string }) | null) => {
@@ -122,6 +124,7 @@ export function PredictionsClient() {
         .catch(() => {
           if (!cancelled) setLoading(false);
         });
+    };
     load();
     const t = setInterval(load, 30_000);
     return () => {
@@ -137,7 +140,8 @@ export function PredictionsClient() {
       return;
     }
     let cancelled = false;
-    const load = () =>
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
       fetch("/api/events", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : []))
         .then((rows: CreatedEvent[]) => {
@@ -145,6 +149,7 @@ export function PredictionsClient() {
           setCreatedEvents(rows.filter((e) => e.creator === address));
         })
         .catch(() => {});
+    };
     load();
     const t = setInterval(load, 30_000);
     return () => {
@@ -240,7 +245,7 @@ export function PredictionsClient() {
               </div>
               <div className="card">
                 <div className="kpi-label">Total Stake</div>
-                <div className="kpi-value">{totalStake.toLocaleString()} USDC</div>
+                <div className="kpi-value">{fmtNum(totalStake)} USDC</div>
                 <div className="kpi-sub">Across all open markets</div>
               </div>
             </section>
@@ -366,7 +371,7 @@ export function PredictionsClient() {
                           </div>
                           <div style={{ fontWeight: 600 }}>{e.question}</div>
                           <div className="muted mono" style={{ fontSize: "0.8rem" }}>
-                            Pool: {(e.totalYes + e.totalNo).toLocaleString()} USDC ·{" "}
+                            Pool: {fmtNum(e.totalYes + e.totalNo)} USDC ·{" "}
                             {e.status === "Open" ? (ended ? "ended" : timeLeft(e.endTime)) : e.status}
                           </div>
                         </div>

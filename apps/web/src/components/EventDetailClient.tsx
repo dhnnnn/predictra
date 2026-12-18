@@ -12,6 +12,7 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import { Reveal } from "@/components/Reveal";
 import { ProbabilityChart } from "@/components/ProbabilityChart";
+import { fmtNum } from "@/lib/format";
 import type { EventMarketWithProbability } from "@/lib/api";
 
 const STELLAR_USDC_ISSUER =
@@ -35,6 +36,15 @@ export function EventDetailClient({ initialEvent }: Props) {
   const [busy, setBusy] = useState(false);
   const [trustlineSet, setTrustlineSet] = useState<boolean | null>(null);
   const [evidenceUrl, setEvidenceUrl] = useState("");
+  // Ticking clock: `Date.now()` differs between the server render and
+  // hydration, which would otherwise produce a text mismatch.
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNow(Math.floor(Date.now() / 1000));
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   const parsedAmount = Number(amount) || 0;
 
@@ -71,7 +81,8 @@ export function EventDetailClient({ initialEvent }: Props) {
   // Live refresh + my stake from the event-scoped position view
   useEffect(() => {
     let cancelled = false;
-    const load = () =>
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
       fetch(`/api/events/${event.id}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((e) => {
@@ -87,6 +98,7 @@ export function EventDetailClient({ initialEvent }: Props) {
           });
         })
         .catch(() => {});
+    };
     load();
     const t = setInterval(load, 30_000);
     return () => {
@@ -128,12 +140,13 @@ export function EventDetailClient({ initialEvent }: Props) {
   }, [parsedAmount, side, event.totalYes, event.totalNo]);
 
   const timeLeft = useMemo(() => {
-    const secs = event.endTime - Math.floor(Date.now() / 1000);
+    if (now === null) return "";
+    const secs = event.endTime - now;
     if (secs <= 0) return "ended";
     const d = Math.floor(secs / 86400);
     const h = Math.floor((secs % 86400) / 3600);
     return d > 0 ? `${d}d ${h}h left` : `${h}h left`;
-  }, [event.endTime]);
+  }, [event.endTime, now]);
 
   const handleBuy = async () => {
     if (parsedAmount <= 0 || event.status !== "Open" || busy) return;
@@ -331,8 +344,12 @@ export function EventDetailClient({ initialEvent }: Props) {
   };
 
   const isCreator = address !== null && address === event.creator;
-  const pct = event.probability.yes;
   const open = event.status === "Open";
+  // Always derive the implied probability from the live pool totals. Keeping
+  // it in separate state let optimistic buy/sell updates move the USDC totals
+  // while the percentage stayed stale (e.g. 102/103 USDC shown as 80% / 20%).
+  const totalPool = event.totalYes + event.totalNo;
+  const pct = totalPool > 0 ? Math.round((event.totalYes / totalPool) * 100) : 50;
 
   return (
     <div className="shell" style={{ paddingTop: "2.5rem", paddingBottom: "4rem" }}>
@@ -378,7 +395,7 @@ export function EventDetailClient({ initialEvent }: Props) {
                 YES {pct}% ({event.totalYes} USDC)
               </span>
               <span className="muted mono" style={{ fontSize: "0.85rem" }}>
-                Pool: {event.probability.totalPool.toLocaleString()} USDC
+                Pool: {fmtNum(totalPool)} USDC
               </span>
               <span style={{ color: "var(--bad)", fontWeight: 700 }}>
                 NO {100 - pct}% ({event.totalNo} USDC)
@@ -391,11 +408,11 @@ export function EventDetailClient({ initialEvent }: Props) {
             <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
               <div className="kv mono">
                 <span className="muted">YES pool</span>
-                <strong>{event.totalYes.toLocaleString()} USDC</strong>
+                <strong>{fmtNum(event.totalYes)} USDC</strong>
               </div>
               <div className="kv mono">
                 <span className="muted">NO pool</span>
-                <strong>{event.totalNo.toLocaleString()} USDC</strong>
+                <strong>{fmtNum(event.totalNo)} USDC</strong>
               </div>
               <div className="kv mono">
                 <span className="muted">Your YES / NO stake</span>
@@ -495,65 +512,10 @@ export function EventDetailClient({ initialEvent }: Props) {
                 </button>
 
                 {(myStake.yes > 0 || myStake.no > 0) && (
-                  <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                    <span style={{ fontSize: "0.85rem" }}>
-                      🔁 <strong>Exit anytime</strong> — sell stake back at par
-                      before the market ends (you give up upside for liquidity).
-                    </span>
-                    {(
-                      [
-                        { isYes: true, stake: myStake.yes, label: "YES" },
-                        { isYes: false, stake: myStake.no, label: "NO" },
-                      ] as const
-                    )
-                      .filter((s) => s.stake > 0)
-                      .map((s) => (
-                        <div key={s.label} style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-                          <span
-                            className="pill"
-                            style={{
-                              color: s.isYes ? "var(--good)" : "var(--bad)",
-                              background: s.isYes ? "var(--good-bg)" : "var(--bad-bg)",
-                              fontWeight: 700,
-                            }}
-                          >
-                            {s.label} {s.stake} USDC
-                          </span>
-                          <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            max={s.stake}
-                            placeholder={`Max ${s.stake}`}
-                            value={sellSide === s.label ? sellAmount : ""}
-                            onFocus={() => setSellSide(s.label)}
-                            onChange={(e) => {
-                              setSellSide(s.label);
-                              setSellAmount(e.target.value);
-                            }}
-                            className="mono"
-                            style={{
-                              flex: 1,
-                              minWidth: "90px",
-                              padding: "0.5rem 0.6rem",
-                              borderRadius: "var(--radius-sm)",
-                              border: "1px solid var(--line-strong)",
-                              background: "var(--paper)",
-                              fontSize: "0.9rem",
-                              color: "var(--ink)",
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="btn"
-                            disabled={busy || sellSide !== s.label || Number(sellAmount) <= 0}
-                            onClick={() => void handleSell(s.isYes, s.stake, s.label)}
-                          >
-                            {busy && sellSide === s.label ? "…" : `Sell ${s.label}`}
-                          </button>
-                        </div>
-                      ))}
-                  </div>
+                  <p className="muted" style={{ fontSize: "0.78rem", margin: 0 }}>
+                    🔁 <strong>Exit anytime</strong> — your stake can be sold
+                    back at par in the Exit panel below.
+                  </p>
                 )}
               </>
             )}
@@ -652,6 +614,92 @@ export function EventDetailClient({ initialEvent }: Props) {
           </aside>
         </Reveal>
       </div>
+
+      {open && (myStake.yes > 0 || myStake.no > 0) && (
+        <Reveal delay={160}>
+          <section
+            className="card"
+            style={{
+              marginTop: "1.5rem",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.85rem",
+            }}
+          >
+            <div>
+              <h2 className="h2" style={{ marginBottom: "0.35rem" }}>
+                Exit Anytime
+              </h2>
+              <p className="muted" style={{ fontSize: "0.85rem", margin: 0 }}>
+                Sell part or all of your stake back at par while the market is
+                open. You give up the upside for liquidity — the remaining
+                winners&apos; payout ratio improves.
+              </p>
+            </div>
+            {(
+              [
+                { isYes: true, stake: myStake.yes, label: "YES" },
+                { isYes: false, stake: myStake.no, label: "NO" },
+              ] as const
+            )
+              .filter((s) => s.stake > 0)
+              .map((s) => (
+                <div
+                  key={s.label}
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span
+                    className="pill"
+                    style={{
+                      color: s.isYes ? "var(--good)" : "var(--bad)",
+                      background: s.isYes ? "var(--good-bg)" : "var(--bad-bg)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {s.label} {fmtNum(s.stake)} USDC
+                  </span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    max={s.stake}
+                    placeholder={`Max ${fmtNum(s.stake)}`}
+                    value={sellSide === s.label ? sellAmount : ""}
+                    onFocus={() => setSellSide(s.label)}
+                    onChange={(e) => {
+                      setSellSide(s.label);
+                      setSellAmount(e.target.value);
+                    }}
+                    className="mono"
+                    style={{
+                      flex: 1,
+                      minWidth: "90px",
+                      padding: "0.5rem 0.6rem",
+                      borderRadius: "var(--radius-sm)",
+                      border: "1px solid var(--line-strong)",
+                      background: "var(--paper)",
+                      fontSize: "0.9rem",
+                      color: "var(--ink)",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy || sellSide !== s.label || Number(sellAmount) <= 0}
+                    onClick={() => void handleSell(s.isYes, s.stake, s.label)}
+                  >
+                    {busy && sellSide === s.label ? "…" : `Sell ${s.label}`}
+                  </button>
+                </div>
+              ))}
+          </section>
+        </Reveal>
+      )}
     </div>
   );
 }

@@ -28,14 +28,23 @@ function timeLabel(ts: number): string {
   });
 }
 
-/** YES/NO probability over time (indexer samples every ~5 minutes). */
+/** YES/NO probability over time (indexer samples every minute). */
 export function ProbabilityChart({ kind, id, currentYes }: Props) {
   const [points, setPoints] = useState<HistoryPoint[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // Charts use wall-clock timestamps, so they are only rendered after mount.
+  // Rendering them during SSR would emit server-clock text that cannot match
+  // the client and trips React hydration error #418.
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const load = () =>
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
       fetch(`/api/history/${kind}/${id}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d: { points?: HistoryPoint[] } | null) => {
@@ -46,6 +55,7 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
         .catch(() => {
           if (!cancelled) setLoaded(true);
         });
+    };
     load();
     const t = setInterval(load, 60_000);
     return () => {
@@ -55,15 +65,26 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
   }, [kind, id]);
 
   const series = useMemo(() => {
-    if (points.length >= 2) return points;
+    if (!mounted) return [];
+    const now = Date.now();
+    const live: HistoryPoint = {
+      t: now,
+      yes: currentYes,
+      no: Math.round((100 - currentYes) * 10) / 10,
+    };
+    if (points.length >= 2) {
+      const prev = points[points.length - 1];
+      // Append the live probability so a trade shows up immediately instead
+      // of waiting for the indexer's next one-minute sample.
+      return Math.abs(prev.yes - currentYes) < 0.05 ? points : [...points, live];
+    }
     // No history yet: draw a flat line at the current probability so the
     // chart is never empty while samples accumulate.
-    const now = Date.now();
     return [
       { t: now - 3_600_000, yes: currentYes, no: 100 - currentYes },
-      { t: now, yes: currentYes, no: 100 - currentYes },
+      live,
     ];
-  }, [points, currentYes]);
+  }, [points, currentYes, mounted]);
 
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
@@ -78,6 +99,25 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
       .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.t).toFixed(1)},${y(pick(p)).toFixed(1)}`)
       .join(" ");
 
+  if (series.length === 0) {
+    return (
+      <div
+        className="card-soft"
+        style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}
+      >
+        <span style={{ fontSize: "0.85rem", fontWeight: 700 }}>
+          Probability over time
+        </span>
+        <div
+          className="muted mono"
+          style={{ height: H, display: "flex", alignItems: "center", fontSize: "0.8rem" }}
+        >
+          Loading history…
+        </div>
+      </div>
+    );
+  }
+
   const last = series[series.length - 1];
   const first = series[0];
 
@@ -88,9 +128,11 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
           Probability over time
         </span>
         <span className="mono" style={{ fontSize: "0.78rem" }}>
-          <span style={{ color: "var(--good)", fontWeight: 700 }}>YES {last.yes}%</span>
+          <span style={{ color: "var(--good)", fontWeight: 700 }}>YES {currentYes}%</span>
           <span className="muted"> · </span>
-          <span style={{ color: "var(--bad)", fontWeight: 700 }}>NO {last.no}%</span>
+          <span style={{ color: "var(--bad)", fontWeight: 700 }}>
+            NO {Math.round((100 - currentYes) * 10) / 10}%
+          </span>
         </span>
       </div>
       <svg
@@ -147,7 +189,7 @@ export function ProbabilityChart({ kind, id, currentYes }: Props) {
       </svg>
       <span className="muted" style={{ fontSize: "0.72rem" }}>
         {points.length >= 2
-          ? `${points.length} samples · every ~5 min`
+          ? `${points.length} samples · every ~1 min`
           : loaded
             ? "Collecting samples — history builds up as the market lives."
             : "Loading history…"}
