@@ -18,8 +18,10 @@ const CATEGORIES: Array<"All" | MarketCategory> = [
 
 export function MarketsClient({
   markets,
+  eventCount,
 }: {
   markets: MarketWithProbability[];
+  eventCount: number;
 }) {
   const [category, setCategory] = useState<"All" | MarketCategory>("All");
   const [createOpen, setCreateOpen] = useState(false);
@@ -46,8 +48,8 @@ export function MarketsClient({
         <section className="grid-4" aria-label="Protocol overview">
           <div className="card">
             <div className="kpi-label">Active Markets</div>
-            <div className="kpi-value">{markets.length}</div>
-            <div className="kpi-sub">Parimutuel binary pools</div>
+            <div className="kpi-value">{markets.length + eventCount}</div>
+            <div className="kpi-sub">Hedging + event pools</div>
           </div>
           <div className="card">
             <div className="kpi-label">Total Pool TVL</div>

@@ -101,10 +101,14 @@ export async function fetchEventServer(
   };
 }
 
+export async function fetchEventCountServer(): Promise<number> {
+  const events = await workersFetch<Array<unknown>>("/events");
+  return Array.isArray(events) ? events.length : 0;
+}
+
 export async function fetchOracleConsensusServer(
   assetSymbol: string
-): Promise<OracleConsensus> {
-  const c = await workersFetch<OracleConsensus>(
+): Promise<OracleConsensus> {  const c = await workersFetch<OracleConsensus>(
     `/oracles/${encodeURIComponent(assetSymbol)}`
   );
   if (c) return c;
