@@ -290,22 +290,20 @@ export function EventDetailClient({ initialEvent }: Props) {
       <div className="grid-2" style={{ marginTop: "2rem", alignItems: "start" }}>
         <Reveal delay={60}>
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.95rem" }}>
-              <span style={{ color: "var(--good, #2e7d32)" }}>YES {pct}%</span>
-              <span className="muted mono">Pool: {event.probability.totalPool.toLocaleString()} USDC</span>
-              <span style={{ color: "var(--bad, #c62828)" }}>NO {100 - pct}%</span>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "0.55rem" }}>
+              <span style={{ color: "var(--good)", fontWeight: 700 }}>
+                YES {pct}% ({event.totalYes} USDC)
+              </span>
+              <span className="muted mono" style={{ fontSize: "0.85rem" }}>
+                Pool: {event.probability.totalPool.toLocaleString()} USDC
+              </span>
+              <span style={{ color: "var(--bad)", fontWeight: 700 }}>
+                NO {100 - pct}% ({event.totalNo} USDC)
+              </span>
             </div>
-            <div
-              style={{
-                height: "10px",
-                borderRadius: "5px",
-                overflow: "hidden",
-                display: "flex",
-                background: "var(--line)",
-              }}
-            >
-              <div style={{ width: `${pct}%`, background: "var(--good, #2e7d32)" }} />
-              <div style={{ width: `${100 - pct}%`, background: "var(--bad, #c62828)" }} />
+            <div className="prob-bar" style={{ height: "10px" }}>
+              <div className="prob-yes" style={{ width: `${pct}%` }} />
+              <div className="prob-no" style={{ width: `${100 - pct}%` }} />
             </div>
             <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
               <div className="kv mono">
@@ -336,26 +334,28 @@ export function EventDetailClient({ initialEvent }: Props) {
           <aside className="card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             {open && (
               <>
-                <div className="seg" role="tablist" aria-label="Pick a side">
+                <div className="seg" role="tablist" aria-label="Pick a side" style={{ width: "100%" }}>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={side === "YES"}
                     className={`seg-btn ${side === "YES" ? "active" : ""}`}
+                    style={{ flex: 1 }}
                     onClick={() => setSide("YES")}
                     disabled={busy}
                   >
-                    YES
+                    YES ({pct}%)
                   </button>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={side === "NO"}
                     className={`seg-btn ${side === "NO" ? "active" : ""}`}
+                    style={{ flex: 1 }}
                     onClick={() => setSide("NO")}
                     disabled={busy}
                   >
-                    NO
+                    NO ({100 - pct}%)
                   </button>
                 </div>
 
