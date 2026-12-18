@@ -121,7 +121,7 @@ export default function ProofPage() {
           </div>
           <div className="card">
             <div className="kpi-label">Contract Unit Tests</div>
-            <div className="kpi-value">7 / 7</div>
+            <div className="kpi-value">9 / 9</div>
             <div className="kpi-sub">Median, breaker, claim, refund</div>
           </div>
           <div className="card">
