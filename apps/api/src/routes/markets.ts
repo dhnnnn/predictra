@@ -5,6 +5,7 @@ import {
   type MarketStatus,
 } from "@predictra/shared";
 import { env } from "../config/env";
+import { getSorobanClient } from "../services/soroban";
 
 const SEED_MARKETS: Market[] = [
   {
@@ -57,16 +58,63 @@ function withProb(m: Market) {
   return { ...m, probability: computeImpliedProbability(m.totalYes, m.totalNo) };
 }
 
+function toLiveMarket(
+  raw: Awaited<ReturnType<Awaited<ReturnType<typeof getSorobanClient>>["getMarket"]>>
+): Market | null {
+  if (!raw) return null;
+  const strike = raw.strikePrice;
+  const strikeLabel =
+    strike >= 1000
+      ? strike.toLocaleString("en-US", { maximumFractionDigits: 0 })
+      : String(strike);
+  const symbol = raw.assetSymbol.toUpperCase();
+  const category: Market["category"] =
+    symbol === "EURUSD" ? "FX" : symbol === "BTC" || symbol === "XLM" ? "Crypto" : "Commodity";
+  return {
+    id: raw.id,
+    title: `${symbol} above $${strikeLabel} by market end?`,
+    category,
+    assetSymbol: symbol,
+    strikePrice: raw.strikePrice,
+    endTime: raw.endTime,
+    disputeDeadline: raw.disputeDeadline,
+    totalYes: raw.totalYes,
+    totalNo: raw.totalNo,
+    status: raw.status,
+    outcome: raw.outcome,
+    resolvedPrice: raw.resolvedPrice,
+  };
+}
+
 export const marketRoutes = new Elysia({ prefix: "/markets" })
   .get("/", async () => {
     const live = await kvSnapshot();
-    if (live && env.marketContractId) return live.map(withProb);
-    return SEED_MARKETS.map(withProb);
+    if (!env.marketContractId) return (live ?? SEED_MARKETS).map(withProb);
+
+    const base = live ?? [];
+    // Same staleness issue as events: the indexer snapshot refreshes on a
+    // cron, so merge any market the chain already has but the snapshot does
+    // not (newly created markets) directly from Soroban.
+    const soroban = await getSorobanClient();
+    const chainCount = await soroban.getMarketCount().catch(() => 0);
+    const known = new Set(base.map((m) => m.id));
+    for (let id = 1; id <= chainCount; id++) {
+      if (known.has(id)) continue;
+      const fromChain = toLiveMarket(await soroban.getMarket(id).catch(() => null));
+      if (fromChain) base.push(fromChain);
+    }
+    const merged = base.length > 0 ? base : SEED_MARKETS;
+    return merged.sort((a, b) => a.id - b.id).map(withProb);
   })
   .get("/:id", async ({ params, set }) => {
     const id = Number(params.id);
     const live = await kvSnapshot();
     const market = (live ?? SEED_MARKETS).find((m) => m.id === id);
+    if (!market && env.marketContractId) {
+      const soroban = await getSorobanClient();
+      const fromChain = toLiveMarket(await soroban.getMarket(id).catch(() => null));
+      if (fromChain) return withProb(fromChain);
+    }
     if (!market) {
       set.status = 404;
       return { error: "Market not found" };

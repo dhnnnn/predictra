@@ -42,8 +42,33 @@ async function kvEvents(): Promise<
 
 export const eventRoutes = new Elysia({ prefix: "/events" })
   .get("/", async () => {
-    const events = await kvEvents();
-    return events ?? [];
+    const snapshot = (await kvEvents()) ?? [];
+
+    // The indexer snapshot is refreshed by a cron every minute, so a market
+    // created seconds ago can be missing. Merge anything the chain already
+    // has (ids above the snapshot) straight from Soroban so the UI never
+    // hides a freshly created market.
+    const soroban = await getSorobanClient();
+    const chainCount = await soroban.getEventCount().catch(() => 0);
+    const known = new Set(snapshot.map((e) => e.id));
+    if (chainCount > known.size) {
+      for (let id = 1; id <= chainCount; id++) {
+        if (known.has(id)) continue;
+        const live = await soroban.getEvent(id).catch(() => null);
+        if (!live) continue;
+        snapshot.push({
+          id: live.id,
+          question: live.question,
+          creator: live.creator,
+          endTime: live.endTime,
+          totalYes: live.totalYes,
+          totalNo: live.totalNo,
+          status: String(live.status),
+          outcome: live.outcome,
+        });
+      }
+    }
+    return snapshot.sort((a, b) => a.id - b.id);
   })
   .get(
     "/:id/position",
@@ -70,8 +95,26 @@ export const eventRoutes = new Elysia({ prefix: "/events" })
   .get(
     "/:id",
     async ({ params, set }) => {
+      const id = Number(params.id);
       const events = await kvEvents();
-      const found = (events ?? []).find((e) => e.id === Number(params.id));
+      let found = (events ?? []).find((e) => e.id === id);
+      if (!found) {
+        // Snapshot may lag the chain by up to a cron tick — read directly.
+        const soroban = await getSorobanClient();
+        const live = await soroban.getEvent(id).catch(() => null);
+        if (live) {
+          found = {
+            id: live.id,
+            question: live.question,
+            creator: live.creator,
+            endTime: live.endTime,
+            totalYes: live.totalYes,
+            totalNo: live.totalNo,
+            status: String(live.status),
+            outcome: live.outcome,
+          };
+        }
+      }
       if (!found) {
         set.status = 404;
         return { error: "Event market not found" };
