@@ -433,8 +433,6 @@ export function EventDetailClient({ initialEvent }: Props) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            <span className="pill">Event #{event.id}</span>
-            <span className="pill">Creator-resolved</span>
             <span className={`pill ${open ? "pill-good" : ""}`}>
               {open ? "● Open" : event.outcome === null ? event.status : event.outcome ? "YES won" : "NO won"}
             </span>
