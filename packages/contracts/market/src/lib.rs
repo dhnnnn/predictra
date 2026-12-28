@@ -369,15 +369,15 @@ impl PredictraMarket {
         );
     }
 
-    /// Creator resolves the event market after end_time. outcome true = YES.
+    /// Creator resolves the event market, picking the winning side. True =
+    /// YES. Creators may settle early (before end_time) when the outcome is
+    /// already known — the evidence URL is recorded off-chain. After
+    /// resolution the market stays visible but is closed to new positions.
     pub fn resolve_event(env: Env, caller: Address, event_id: u64, outcome: bool) {
         caller.require_auth();
         let mut event = Self::get_event(&env, event_id);
         if caller != event.creator {
             panic!("only creator can resolve");
-        }
-        if env.ledger().timestamp() < event.end_time {
-            panic!("market has not ended");
         }
         match event.status {
             MarketStatus::Open => {}

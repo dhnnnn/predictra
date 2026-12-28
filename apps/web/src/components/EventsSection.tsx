@@ -153,8 +153,15 @@ export function EventsSection() {
                 <span className="muted mono" style={{ fontSize: "0.82rem" }}>
                   {ended ? event.status : timeLeft(event)}
                 </span>
-                <span className="btn btn-primary" style={{ fontSize: "0.85rem" }}>
-                  Trade YES / NO →
+                <span
+                  className={event.status === "Open" ? "btn btn-primary" : "btn"}
+                  style={{ fontSize: "0.85rem" }}
+                >
+                  {event.status === "Open"
+                    ? "Trade YES / NO →"
+                    : event.status === "Resolved"
+                      ? `Settled: ${event.outcome ? "YES" : "NO"} →`
+                      : "View market →"}
                 </span>
               </div>
             </Link>

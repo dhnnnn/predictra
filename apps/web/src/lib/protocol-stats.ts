@@ -20,6 +20,8 @@ export interface EventLike {
   endTime: number;
   totalYes: number;
   totalNo: number;
+  /** Optional settlement status — closed markets stay listed but readonly. */
+  status?: string;
 }
 
 export interface ProtocolStats {
@@ -31,6 +33,8 @@ export interface ProtocolStats {
 
 export function isListableEvent(event: EventLike, now: number): boolean {
   if (HIDDEN_EVENT_IDS.has(event.id)) return false;
+  // Closed markets (resolved / refunded) stay visible as readonly records.
+  if (event.status && event.status !== "Open") return true;
   return event.endTime * 1000 > now;
 }
 
