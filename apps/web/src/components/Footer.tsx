@@ -5,7 +5,7 @@ const COLUMNS = [
   {
     heading: "Use",
     links: [
-      { label: "Demo market #1", href: "/markets/17wdrqp" },
+      { label: "Live hedging markets", href: "/markets" },
       { label: "All markets", href: "/" },
       { label: "My portfolio", href: "/portfolio" },
     ],

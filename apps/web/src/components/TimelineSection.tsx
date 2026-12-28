@@ -102,7 +102,7 @@ export function TimelineSection() {
             </button>
           ))}
         </div>
-        <a className="btn btn-primary lg" href="/markets/17wdrqp" style={{ alignSelf: "flex-start" }}>
+        <a className="btn btn-primary lg" href="/markets/n686af" style={{ alignSelf: "flex-start" }}>
           Open the live market →
         </a>
       </div>

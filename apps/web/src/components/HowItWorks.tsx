@@ -25,11 +25,11 @@ export function HowItWorks() {
             </p>
             <div className="how-pic">
               <div className="hp-row">
-                <b>XLM above $0.15 by Friday?</b>
+                <b>XLM above $0.18 by Jan 31?</b>
                 <span className="mono">3 feeds · 500 bps</span>
               </div>
               <div className="hp-link">
-                <span className="mono">predicttra-market.vercel.app/markets/17wdrqp</span>
+                <span className="mono">predictra-market.vercel.app/markets/n686af</span>
                 <span className="hp-btn">Open</span>
               </div>
             </div>
