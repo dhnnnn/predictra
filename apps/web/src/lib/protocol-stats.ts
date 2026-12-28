@@ -6,7 +6,7 @@
  * the creator event whose end time no longer matches its question) stay
  * reachable by direct link, but they are not part of the headline catalogue.
  */
-export const HIDDEN_EVENT_IDS = new Set([12]);
+export const HIDDEN_EVENT_IDS = new Set([1, 12]);
 
 export interface EventLike {
   id: number;

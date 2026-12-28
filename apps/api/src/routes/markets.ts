@@ -14,7 +14,7 @@ import { getSorobanClient } from "../services/soroban";
  * Ids 5 and 6 are short-lived settlement-proof markets used by the Proof
  * ledger; they end and resolve before the demo and must not clutter the list.
  */
-const HIDDEN_MARKET_IDS = new Set([2, 5, 6]);
+const HIDDEN_MARKET_IDS = new Set([1, 2, 5, 6]);
 
 const SEED_MARKETS: Market[] = [
   {
