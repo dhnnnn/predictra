@@ -7,12 +7,13 @@
  * reachable by direct link, but they are not part of the headline catalogue.
  */
 /**
- * Seeded demo events whose question dates are already in the past, plus the
- * two superseded Prabowo events, stay reachable by direct link but are not
- * part of the headline catalogue. Everything else — including fresh
- * creator events that have not received a deposit yet — is listed.
+ * Events that stay reachable by direct link but are not part of the headline
+ * catalogue. The contract was redeployed (v5), so event ids restarted at 1:
+ * id 1 is the internal cancel-feature smoke test. Everything else —
+ * including fresh creator events that have not received a deposit yet —
+ * is listed.
  */
-export const HIDDEN_EVENT_IDS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+export const HIDDEN_EVENT_IDS = new Set([1]);
 
 export interface EventLike {
   id: number;

@@ -186,6 +186,48 @@ export const txRoutes = new Elysia({ prefix: "/tx" })
     }
   )
   .post(
+    "/build-cancel-event",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const sorobanClient = await getSorobanClient();
+      const xdr = await sorobanClient.buildCancelEventTx({
+        sourceAddress: body.sourceAddress,
+        eventId: body.eventId,
+      });
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        eventId: t.Number(),
+      }),
+    }
+  )
+  .post(
+    "/build-claim-event-refund",
+    async ({ body, set }) => {
+      if (!env.marketContractId) {
+        set.status = 400;
+        return { error: "MARKET_CONTRACT_ID is not configured" };
+      }
+      const sorobanClient = await getSorobanClient();
+      const xdr = await sorobanClient.buildClaimEventRefundTx({
+        sourceAddress: body.sourceAddress,
+        eventId: body.eventId,
+      });
+      return { xdr };
+    },
+    {
+      body: t.Object({
+        sourceAddress: t.String(),
+        eventId: t.Number(),
+      }),
+    }
+  )
+  .post(
     "/build-claim-event",
     async ({ body, set }) => {
       if (!env.marketContractId) {

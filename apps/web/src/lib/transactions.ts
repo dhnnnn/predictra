@@ -317,6 +317,62 @@ export async function claimEventOnChain(params: {
   return submitSignedXdr(signedTxXdr);
 }
 
+/** Creator cancels an open event market — participants can then refund. */
+export async function cancelEventOnChain(params: {
+  sourceAddress: string;
+  eventId: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-cancel-event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceAddress: params.sourceAddress,
+      eventId: params.eventId,
+    }),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}
+
+/** Refund full stake from a cancelled (Refunded) event market. */
+export async function claimEventRefundOnChain(params: {
+  sourceAddress: string;
+  eventId: number;
+}): Promise<{ hash: string; status: string }> {
+  const buildRes = await fetch("/api/tx/build-claim-event-refund", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceAddress: params.sourceAddress,
+      eventId: params.eventId,
+    }),
+  });
+  if (!buildRes.ok) {
+    const body = (await buildRes.json().catch(() => null)) as
+      | { error?: string }
+      | null;
+    throw new Error(body?.error ?? `Build failed (HTTP ${buildRes.status})`);
+  }
+  const { xdr } = (await buildRes.json()) as { xdr: string };
+  ensureKit();
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: Networks.TESTNET,
+    address: params.sourceAddress,
+  });
+  return submitSignedXdr(signedTxXdr);
+}
+
 /**
  * Resolve a hedging (price) market on-chain. Anyone may trigger resolution
  * after end_time, but the outcome is objective: the contract takes the

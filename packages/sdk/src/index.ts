@@ -210,6 +210,28 @@ export class PredictraClient {
     ]);
   }
 
+  /** Creator cancels an open event market; participants can refund 100%. */
+  async buildCancelEventTx(params: {
+    sourceAddress: string;
+    eventId: number;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "cancel_event", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.eventId, { type: "u64" }),
+    ]);
+  }
+
+  /** Refund full stake from a cancelled (Refunded) event market. */
+  async buildClaimEventRefundTx(params: {
+    sourceAddress: string;
+    eventId: number;
+  }): Promise<string> {
+    return this.prepareWriteTx(params.sourceAddress, "claim_event_refund", [
+      Address.fromString(params.sourceAddress).toScVal(),
+      nativeToScVal(params.eventId, { type: "u64" }),
+    ]);
+  }
+
   async buildSellPositionTx(params: {
     sourceAddress: string;
     marketId: number;

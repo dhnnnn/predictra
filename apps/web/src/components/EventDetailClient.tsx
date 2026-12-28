@@ -6,6 +6,8 @@ import {
   buyEventPositionOnChain,
   sellEventPositionOnChain,
   resolveEventOnChain,
+  cancelEventOnChain,
+  claimEventRefundOnChain,
   claimEventOnChain,
   createUsdcTrustline,
 } from "@/lib/transactions";
@@ -314,6 +316,68 @@ export function EventDetailClient({ initialEvent }: Props) {
     }
   };
 
+  // Creator cancels an open market early — all participants can refund 100%.
+  const handleCancel = async () => {
+    if (!address || busy) return;
+    setBusy(true);
+    setTxNotice("Building cancel transaction…");
+    setTxHash(null);
+    try {
+      const result = await cancelEventOnChain({
+        sourceAddress: address,
+        eventId: event.id,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setEvent((prev) => ({ ...prev, status: "Refunded" }));
+        setTxNotice(
+          "✅ Market cancelled on-chain. All participants can now refund their full stake."
+        );
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Cancel did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Cancelled — nothing changed."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Participant (or creator) refunds full stake from a cancelled market.
+  const handleRefund = async () => {
+    if (!address || busy) return;
+    setBusy(true);
+    setTxNotice("Building refund transaction…");
+    setTxHash(null);
+    try {
+      const result = await claimEventRefundOnChain({
+        sourceAddress: address,
+        eventId: event.id,
+      });
+      setTxHash(result.hash);
+      if (result.status === "SUCCESS") {
+        setMyStake((prev) => ({ ...prev, claimed: true }));
+        setTxNotice("✅ Full stake refunded — USDC sent to your wallet.");
+      } else {
+        setTxNotice(`❌ Transaction failed on-chain (${result.status}).`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Refund did not complete.";
+      setTxNotice(
+        msg.toLowerCase().includes("reject") || msg.toLowerCase().includes("close")
+          ? "Cancelled — nothing changed."
+          : `❌ ${msg}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleClaim = async () => {
     if (!address || busy) return;
     setBusy(true);
@@ -591,12 +655,73 @@ export function EventDetailClient({ initialEvent }: Props) {
               </div>
             )}
 
-            {isCreator && open && (
+            {isCreator && open && event.status !== "Refunded" && (
+              <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+                <span style={{ fontSize: "0.85rem" }}>
+                  🏁 <strong>You created this market.</strong> Options for
+                  closing it:
+                </span>
+                <ul
+                  className="mono"
+                  style={{
+                    fontSize: "0.78rem",
+                    color: "var(--muted)",
+                    margin: 0,
+                    paddingLeft: "1.1rem",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  <li>
+                    <strong style={{ color: "var(--ink)" }}>Cancel now</strong> —
+                    close immediately; every participant is refunded 100% of
+                    their stake on-chain.
+                  </li>
+                  <li>
+                    <strong style={{ color: "var(--ink)" }}>Wait for end time</strong>{" "}
+                    — a <strong>Resolve</strong> panel (evidence URL + YES/NO)
+                    appears here after {new Date(event.endTime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ color: "var(--bad)", borderColor: "var(--bad)" }}
+                  disabled={busy}
+                  onClick={() => void handleCancel()}
+                >
+                  {busy ? "Confirming in wallet…" : "Cancel Market (on-chain)"}
+                </button>
+              </div>
+            )}
+
+            {event.status === "Refunded" && (
+              <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                <span style={{ fontSize: "0.85rem" }}>
+                  ⛔ <strong>Market cancelled by its creator.</strong>{" "}
+                  Participants are entitled to a full stake refund.
+                </span>
+                {address && !myStake.claimed && (myStake.yes > 0 || myStake.no > 0) && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy}
+                    onClick={() => void handleRefund()}
+                  >
+                    {busy ? "Confirming in wallet…" : "Refund My Stake (on-chain)"}
+                  </button>
+                )}
+                {address && myStake.claimed && (
+                  <span className="mono" style={{ fontSize: "0.8rem", color: "var(--good)" }}>
+                    ✓ Your stake has been refunded.
+                  </span>
+                )}
+              </div>
+            )}
+
+            {isCreator && !open && event.status !== "Resolved" && event.status !== "Refunded" && (
               <div className="card-soft" style={{ fontSize: "0.85rem" }}>
-                🏁 You created this market. Once the end time passes, a
-                <strong> Resolve</strong> panel will appear here — you close it
-                by submitting an evidence URL (news article / official source)
-                and picking YES or NO.
+                🏁 You created this market — it has ended. Resolve it with an
+                evidence URL above.
               </div>
             )}
 
