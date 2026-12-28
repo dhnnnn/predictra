@@ -1249,16 +1249,11 @@ a {
   }
 }
 
-/* ---- Market ticker (running text under hero) ---- */
+/* ---- Market ticker (running text above navbar) ---- */
 .ticker {
   display: flex;
-  align-items: center;
-  gap: 0;
-  margin: 2.5rem calc(-1 * ((100vw - min(100vw, 1120px)) / 2 + 1.25rem)) 0;
-  width: calc(min(100vw, 1120px) + 2 * ((100vw - min(100vw, 1120px)) / 2 + 1.25rem));
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: var(--paper);
+  align-items: stretch;
+  background: var(--ink);
   overflow: hidden;
 }
 
@@ -1267,11 +1262,11 @@ a {
   align-items: center;
   gap: 0.4rem;
   flex-shrink: 0;
-  padding: 0.55rem 1rem;
-  background: var(--ink);
-  color: var(--paper);
+  padding: 0.45rem 1rem;
+  background: var(--good);
+  color: #fff;
   font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   z-index: 1;
@@ -1324,41 +1319,41 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.55rem 0;
+  padding: 0.45rem 0;
   font-family: var(--font-mono), monospace;
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   white-space: nowrap;
 }
 
 .tk-sym {
-  color: var(--ink);
+  color: var(--paper);
   font-weight: 600;
 }
 
 .tk-price {
-  color: var(--ink-2);
+  color: rgba(251, 250, 247, 0.78);
 }
 
 .tk-delta {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
 }
 
 .tk-ok {
-  color: var(--good);
+  color: #7fd7a8;
 }
 
 .tk-bad {
-  color: var(--bad);
+  color: #ff9d94;
 }
 
 .tk-pool {
-  color: var(--muted);
+  color: rgba(251, 250, 247, 0.55);
 }
 
 .tk-sep {
   margin-left: 1rem;
-  color: var(--line);
+  color: rgba(251, 250, 247, 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {
