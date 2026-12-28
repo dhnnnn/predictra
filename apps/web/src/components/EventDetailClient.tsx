@@ -38,6 +38,10 @@ export function EventDetailClient({ initialEvent }: Props) {
   const [busy, setBusy] = useState(false);
   const [trustlineSet, setTrustlineSet] = useState<boolean | null>(null);
   const [evidenceUrl, setEvidenceUrl] = useState("");
+  // Close-market modal: creator picks the winning side + evidence URL.
+  const [closeModalOpen, setCloseModalOpen] = useState(false);
+  const [closeSide, setCloseSide] = useState<"YES" | "NO">("YES");
+  const [closeUrl, setCloseUrl] = useState("");
   // Ticking clock: `Date.now()` differs between the server render and
   // hydration, which would otherwise produce a text mismatch.
   const [now, setNow] = useState<number | null>(null);
@@ -314,6 +318,19 @@ export function EventDetailClient({ initialEvent }: Props) {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Creator closes the market from the modal: resolve on-chain with the
+  // chosen winner, then record the evidence URL off-chain.
+  const handleCloseSubmit = async () => {
+    if (!address || busy) return;
+    if (!/^https?:\/\/[^\s]+$/.test(closeUrl.trim())) {
+      setTxNotice("❌ Add a valid news/source URL first.");
+      return;
+    }
+    setCloseModalOpen(false);
+    setEvidenceUrl(closeUrl.trim());
+    await handleResolve(closeSide === "YES");
   };
 
   // Creator cancels an open market early — all participants can refund 100%.
@@ -605,89 +622,21 @@ export function EventDetailClient({ initialEvent }: Props) {
               </div>
             )}
 
-            {isCreator && !open && event.status !== "Resolved" && (
-              <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                <span style={{ fontSize: "0.85rem" }}>
-                  🏁 <strong>You created this market</strong> — it has ended.
-                  Resolve it with a news/source URL as evidence of the outcome.
-                </span>
-                <input
-                  type="url"
-                  placeholder="https://news.example.com/article…"
-                  value={evidenceUrl}
-                  onChange={(e) => setEvidenceUrl(e.target.value)}
-                  className="mono"
-                  style={{
-                    padding: "0.5rem 0.6rem",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1px solid var(--line-strong)",
-                    background: "var(--paper)",
-                    fontSize: "0.85rem",
-                    color: "var(--ink)",
-                  }}
-                />
-                <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ flex: 1 }}
-                    disabled={busy || evidenceUrl.trim().length === 0}
-                    onClick={() => void handleResolve(true)}
-                  >
-                    {busy ? "…" : "Resolve YES"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{
-                      flex: 1,
-                      color: "var(--bad)",
-                      borderColor: "var(--bad)",
-                    }}
-                    disabled={busy || evidenceUrl.trim().length === 0}
-                    onClick={() => void handleResolve(false)}
-                  >
-                    {busy ? "…" : "Resolve NO"}
-                  </button>
-                </div>
-              </div>
-            )}
-
             {isCreator && open && event.status !== "Refunded" && (
               <div className="card-soft" style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                 <span style={{ fontSize: "0.85rem" }}>
-                  🏁 <strong>You created this market.</strong> Options for
-                  closing it:
+                  🏁 <strong>You created this market.</strong> You can close it
+                  at any time — pick the winning side and attach a news link as
+                  evidence. Participants on the losing side lose their stake;
+                  winners claim the whole pool.
                 </span>
-                <ul
-                  className="mono"
-                  style={{
-                    fontSize: "0.78rem",
-                    color: "var(--muted)",
-                    margin: 0,
-                    paddingLeft: "1.1rem",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  <li>
-                    <strong style={{ color: "var(--ink)" }}>Cancel now</strong> —
-                    close immediately; every participant is refunded 100% of
-                    their stake on-chain.
-                  </li>
-                  <li>
-                    <strong style={{ color: "var(--ink)" }}>Wait for end time</strong>{" "}
-                    — a <strong>Resolve</strong> panel (evidence URL + YES/NO)
-                    appears here after {new Date(event.endTime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.
-                  </li>
-                </ul>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ color: "var(--bad)", borderColor: "var(--bad)" }}
+                  className="btn btn-primary"
                   disabled={busy}
-                  onClick={() => void handleCancel()}
+                  onClick={() => setCloseModalOpen(true)}
                 >
-                  {busy ? "Confirming in wallet…" : "Cancel Market (on-chain)"}
+                  Close Market — Pick Winner (on-chain)
                 </button>
               </div>
             )}
@@ -824,6 +773,137 @@ export function EventDetailClient({ initialEvent }: Props) {
               ))}
           </section>
         </Reveal>
+      )}
+
+      {/* ---- Close Market modal (creator) ---- */}
+      {closeModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Close market"
+          onClick={() => !busy && setCloseModalOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(20,20,20,0.55)",
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+          }}
+        >
+          <div
+            className="card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "min(440px, 100%)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "1rem",
+              boxShadow: "0 24px 60px rgba(0,0,0,0.25)",
+            }}
+          >
+            <div>
+              <h2 className="h2" style={{ marginBottom: "0.3rem" }}>
+                Close this market
+              </h2>
+              <p className="muted" style={{ fontSize: "0.85rem", margin: 0 }}>
+                Pick the winning side and attach a public news link as
+                evidence. This is final and enforced on-chain.
+              </p>
+            </div>
+
+            <div className="seg" role="tablist" aria-label="Pick the winner" style={{ width: "100%" }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={closeSide === "YES"}
+                className={`seg-btn ${closeSide === "YES" ? "active" : ""}`}
+                style={{
+                  flex: 1,
+                  color: closeSide === "YES" ? "var(--good)" : undefined,
+                }}
+                onClick={() => setCloseSide("YES")}
+              >
+                YES wins
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={closeSide === "NO"}
+                className={`seg-btn ${closeSide === "NO" ? "active" : ""}`}
+                style={{
+                  flex: 1,
+                  color: closeSide === "NO" ? "var(--bad)" : undefined,
+                }}
+                onClick={() => setCloseSide("NO")}
+              >
+                NO wins
+              </button>
+            </div>
+
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+              <span className="muted" style={{ fontSize: "0.82rem" }}>
+                Evidence URL (news article / official source)
+              </span>
+              <input
+                type="url"
+                placeholder="https://news.example.com/article…"
+                value={closeUrl}
+                onChange={(e) => setCloseUrl(e.target.value)}
+                className="mono"
+                style={{
+                  padding: "0.65rem 0.75rem",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--line-strong)",
+                  background: "var(--paper)",
+                  fontSize: "0.85rem",
+                  color: "var(--ink)",
+                }}
+              />
+            </label>
+
+            <div className="card-soft mono" style={{ fontSize: "0.78rem", lineHeight: 1.6 }}>
+              {closeSide === "YES" ? (
+                <>
+                  YES pool <strong>{fmtNum(event.totalYes)}</strong> splits the
+                  whole <strong>{fmtNum(totalPool)}</strong> USDC pool →{" "}
+                  <strong>{totalPool > 0 ? (totalPool / event.totalYes).toFixed(2) : "—"}×</strong>{" "}
+                  payout per USDC staked.
+                </>
+              ) : (
+                <>
+                  NO pool <strong>{fmtNum(event.totalNo)}</strong> splits the
+                  whole <strong>{fmtNum(totalPool)}</strong> USDC pool →{" "}
+                  <strong>{totalPool > 0 ? (totalPool / event.totalNo).toFixed(2) : "—"}×</strong>{" "}
+                  payout per USDC staked.
+                </>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ flex: 1 }}
+                disabled={busy}
+                onClick={() => setCloseModalOpen(false)}
+              >
+                Keep open
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                disabled={busy || !/^https?:\/\/[^\s]+$/.test(closeUrl.trim())}
+                onClick={() => void handleCloseSubmit()}
+              >
+                {busy ? "Confirming…" : "Close & Settle (on-chain)"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

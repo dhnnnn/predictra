@@ -2,7 +2,7 @@ import { STELLAR_CONFIG } from "@predictra/shared";
 
 /** Deployed Testnet market contract (see docs/DEPLOYMENT.md). */
 const DEPLOYED_MARKET_CONTRACT_ID =
-  "CAOINGSCOVGZJPWGIMPPG7CXIP5OG2OWMXIF2NGVS4D4DC65FEIHFEPF";
+  "CBN2CPIYH24TFRSYH4NTY345J56BVXG5EWOVZFNQOWK3H5RTZYRL5KZE";
 
 export const env = {
   port: Number(process.env.PORT ?? 3001),
