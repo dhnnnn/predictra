@@ -67,11 +67,15 @@ a {
   padding: 2.5rem 0 4.5rem;
 }
 
-/* Topbar */
-.topbar {
+/* Pinned header: ticker + navbar scroll together as one block */
+.sticky-head {
   position: sticky;
   top: 0;
   z-index: 40;
+}
+
+/* Topbar */
+.topbar {
   background: rgba(251, 250, 247, 0.86);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
@@ -1251,9 +1255,7 @@ a {
 
 /* ---- Market ticker (running text above navbar) ---- */
 .ticker {
-  position: sticky;
-  top: 0;
-  z-index: 41;
+  position: relative;
   display: flex;
   align-items: stretch;
   background: var(--ink);
