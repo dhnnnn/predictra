@@ -3,7 +3,7 @@ import { proxyToWorkers, dynamicRoute } from "@/lib/server-proxy";
 
 export const revalidate = 0;
 
-const ALLOWED_ASSETS = new Set(["XLM", "BTC", "EURUSD"]);
+const ALLOWED_ASSETS = new Set(["XLM", "BTC", "ETH", "SOL", "EURUSD", "XAUUSD"]);
 
 export async function GET(
   req: NextRequest,
