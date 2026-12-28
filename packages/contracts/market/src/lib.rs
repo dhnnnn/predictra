@@ -353,7 +353,7 @@ impl PredictraMarket {
         }
         env.storage().persistent().set(&DataKey::Event(event.id), &event);
 
-        let mut position = Self::get_position(&env, event_id, &buyer);
+        let mut position = Self::get_event_position(&env, event_id, &buyer);
         if is_yes {
             position.yes_amount += amount;
         } else {
@@ -997,5 +997,32 @@ mod test {
         assert_eq!(pos.yes_amount, 0); // fully sold
         let res = s.client.try_sell_event_position(&s.alice, &event_id, &true, &1);
         assert!(res.is_err()); // nothing left to sell
+    }
+
+    #[test]
+    fn test_buy_event_position_accumulates() {
+        let s = setup();
+        let event_id = s.client.create_event_market(
+            &s.alice,
+            &soroban_sdk::String::from_str(&s.env, "Will it happen?"),
+            &10_000,
+        );
+
+        s.client.buy_event_position(&s.alice, &event_id, &true, &100);
+        s.client.buy_event_position(&s.alice, &event_id, &true, &50);
+        s.client.buy_event_position(&s.alice, &event_id, &false, &20);
+
+        let event = s.client.get_event_view(&event_id).unwrap();
+        assert_eq!(event.total_yes, 150);
+        assert_eq!(event.total_no, 20);
+
+        let pos = s.client.get_event_position_view(&event_id, &s.alice);
+        assert_eq!(pos.yes_amount, 150);
+        assert_eq!(pos.no_amount, 20);
+
+        // Ensure event position storage is independent from price-market position storage.
+        let price_pos = s.client.get_position_view(&event_id, &s.alice);
+        assert_eq!(price_pos.yes_amount, 0);
+        assert_eq!(price_pos.no_amount, 0);
     }
 }
