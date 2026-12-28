@@ -96,24 +96,35 @@ export const eventRoutes = new Elysia({ prefix: "/events" })
     "/:id",
     async ({ params, set }) => {
       const id = Number(params.id);
-      const events = await kvEvents();
-      let found = (events ?? []).find((e) => e.id === id);
-      if (!found) {
-        // Snapshot may lag the chain by up to a cron tick — read directly.
-        const soroban = await getSorobanClient();
-        const live = await soroban.getEvent(id).catch(() => null);
-        if (live) {
-          found = {
-            id: live.id,
-            question: live.question,
-            creator: live.creator,
-            endTime: live.endTime,
-            totalYes: live.totalYes,
-            totalNo: live.totalNo,
-            status: String(live.status),
-            outcome: live.outcome,
-          };
-        }
+      // Always read the detail view live from the chain first — the indexer
+      // snapshot can lag a full cron tick, which made just-closed events
+      // flash back to "Open" (buy form / close button reappearing) in the UI.
+      const soroban = await getSorobanClient();
+      const live = await soroban.getEvent(id).catch(() => null);
+      let found: {
+        id: number;
+        question: string;
+        creator: string;
+        endTime: number;
+        totalYes: number;
+        totalNo: number;
+        status: string;
+        outcome: boolean | null;
+      } | null = null;
+      if (live) {
+        found = {
+          id: live.id,
+          question: live.question,
+          creator: live.creator,
+          endTime: live.endTime,
+          totalYes: live.totalYes,
+          totalNo: live.totalNo,
+          status: String(live.status),
+          outcome: live.outcome,
+        };
+      } else {
+        const events = await kvEvents();
+        found = (events ?? []).find((e) => e.id === id) ?? null;
       }
       if (!found) {
         set.status = 404;
