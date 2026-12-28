@@ -1251,6 +1251,9 @@ a {
 
 /* ---- Market ticker (running text above navbar) ---- */
 .ticker {
+  position: sticky;
+  top: 0;
+  z-index: 41;
   display: flex;
   align-items: stretch;
   background: var(--ink);
