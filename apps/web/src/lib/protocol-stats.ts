@@ -6,7 +6,13 @@
  * the creator event whose end time no longer matches its question) stay
  * reachable by direct link, but they are not part of the headline catalogue.
  */
-export const HIDDEN_EVENT_IDS = new Set([1, 12]);
+/**
+ * Seeded demo events whose question dates are already in the past, plus the
+ * two superseded Prabowo events, stay reachable by direct link but are not
+ * part of the headline catalogue. Everything else — including fresh
+ * creator events that have not received a deposit yet — is listed.
+ */
+export const HIDDEN_EVENT_IDS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 
 export interface EventLike {
   id: number;
@@ -24,7 +30,6 @@ export interface ProtocolStats {
 
 export function isListableEvent(event: EventLike, now: number): boolean {
   if (HIDDEN_EVENT_IDS.has(event.id)) return false;
-  if (event.totalYes + event.totalNo <= 0) return false;
   return event.endTime * 1000 > now;
 }
 
