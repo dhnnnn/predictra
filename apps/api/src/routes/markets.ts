@@ -8,15 +8,12 @@ import { env } from "../config/env";
 import { getSorobanClient } from "../services/soroban";
 
 /**
- * Markets that are no longer part of the public catalogue. Their on-chain
- * state is immutable, so the old ETH demo (strike $10) is hidden and the
- * hedging list now carries the live EUR/USD and Gold examples instead.
- * Ids 5 and 6 are short-lived settlement-proof markets used by the Proof
- * ledger; they end and resolve before the demo and must not clutter the list.
- * Ids 8-21 were created with a wrong price scale (strikes off by 10x/100x);
- * strikes are immutable on-chain, so they are replaced by markets 22-28.
+ * Markets that are no longer part of the public catalogue. The contract was
+ * redeployed (v5, adds cancel_event with full participant refunds), so ids
+ * restarted at 1 and the catalogue is exactly the ten live hedging markets.
+ * Hide wrong-scale or superseded markets here by on-chain id if needed.
  */
-const HIDDEN_MARKET_IDS = new Set([1, 2, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+const HIDDEN_MARKET_IDS = new Set<number>([]);
 
 const SEED_MARKETS: Market[] = [
   {

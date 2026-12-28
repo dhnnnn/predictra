@@ -391,6 +391,57 @@ impl PredictraMarket {
             .publish(("event_resolved", event_id), outcome);
     }
 
+    /// Creator cancels an open event market at any time before resolution.
+    /// Every participant is refunded 100% of their stake — the pools are
+    /// fully unwound. This lets a creator close a market that is no longer
+    /// meaningful (e.g. question became moot) without waiting for end time.
+    /// Note: the creator's own stake is NOT auto-refunded; they must call
+    /// claim/refund like everyone else so the funds go to the right address.
+    pub fn cancel_event(env: Env, caller: Address, event_id: u64) {
+        caller.require_auth();
+        let mut event = Self::get_event(&env, event_id);
+        if caller != event.creator {
+            panic!("only creator can cancel");
+        }
+        match event.status {
+            MarketStatus::Open => {}
+            _ => panic!("market already settled"),
+        }
+
+        event.status = MarketStatus::Refunded;
+        env.storage()
+            .persistent()
+            .set(&DataKey::Event(event_id), &event);
+        env.events().publish(("event_cancelled", event_id), ());
+    }
+
+    /// Refund a participant's full stake on a cancelled (Refunded) event.
+    pub fn claim_event_refund(env: Env, claimer: Address, event_id: u64) -> i128 {
+        claimer.require_auth();
+        let event = Self::get_event(&env, event_id);
+        if event.status != MarketStatus::Refunded {
+            panic!("market was not cancelled");
+        }
+
+        let mut position = Self::get_event_position(&env, event_id, &claimer);
+        if position.claimed {
+            panic!("already claimed");
+        }
+        let refund_amount = position.yes_amount + position.no_amount;
+        position.claimed = true;
+        env.storage()
+            .persistent()
+            .set(&DataKey::EventPosition(event_id, claimer.clone()), &position);
+
+        if refund_amount > 0 {
+            let token = Self::token_client(&env);
+            token.transfer(&env.current_contract_address(), &claimer, &refund_amount);
+        }
+        env.events()
+            .publish(("event_refunded", event_id), (claimer, refund_amount));
+        refund_amount
+    }
+
     /// Winner claims proportional parimutuel payout from an event market.
     pub fn claim_event(env: Env, claimer: Address, event_id: u64) -> i128 {
         claimer.require_auth();

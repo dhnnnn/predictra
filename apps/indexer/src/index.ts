@@ -82,7 +82,7 @@ function makeClient(env: Record<string, string | undefined>) {
     rpcUrl: env.SOROBAN_RPC_URL ?? STELLAR_CONFIG.sorobanRpcUrl,
     marketContractId:
       env.MARKET_CONTRACT_ID ??
-      "CB5YNOJPITMQEUXVSSNLBOUACASO2KDR5CPMMB5B3TPIE4KWA4PRBJQO",
+      "CAOINGSCOVGZJPWGIMPPG7CXIP5OG2OWMXIF2NGVS4D4DC65FEIHFEPF",
   });
 }
 
