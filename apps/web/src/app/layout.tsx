@@ -42,8 +42,10 @@ export default function RootLayout({
     >
       <body>
         <WalletProvider>
-          <TickerBar />
-          <Navbar />
+          <div className="sticky-head">
+            <TickerBar />
+            <Navbar />
+          </div>
           <main className="shell page">{children}</main>
           <Footer />
         </WalletProvider>
