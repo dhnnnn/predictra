@@ -178,8 +178,8 @@ function SectionHeading() {
           className="muted"
           style={{ margin: 0, fontSize: "0.9rem", marginBottom: "1.25rem" }}
         >
-          Creator-resolved YES/NO markets. Separate from oracle-settled
-          hedging markets above.
+          Community YES/NO markets settled by the people who created them.
+          Separate from oracle-settled hedging markets above.
         </p>
       </div>
     </Reveal>
