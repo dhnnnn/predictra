@@ -13,8 +13,10 @@ import { getSorobanClient } from "../services/soroban";
  * hedging list now carries the live EUR/USD and Gold examples instead.
  * Ids 5 and 6 are short-lived settlement-proof markets used by the Proof
  * ledger; they end and resolve before the demo and must not clutter the list.
+ * Ids 8-21 were created with a wrong price scale (strikes off by 10x/100x);
+ * strikes are immutable on-chain, so they are replaced by markets 22-28.
  */
-const HIDDEN_MARKET_IDS = new Set([1, 2, 5, 6]);
+const HIDDEN_MARKET_IDS = new Set([1, 2, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
 
 const SEED_MARKETS: Market[] = [
   {

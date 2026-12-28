@@ -105,6 +105,7 @@ const BASE_PRICES: Record<string, number> = {
   EURUSD: 1.16,
   BTC: 102400,
   ETH: 3400,
+  SOL: 160,
   XAUUSD: 4200,
 };
 
