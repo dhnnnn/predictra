@@ -53,25 +53,23 @@ export function EventsSection() {
 
   if (loading) {
     return (
-      <Reveal>
-        <p className="muted" style={{ fontSize: "0.9rem" }}>
-          Loading event markets…
-        </p>
-      </Reveal>
+      <>
+        <SectionHeading />
+        <Reveal>
+          <p className="muted" style={{ fontSize: "0.9rem" }}>
+            Loading event markets…
+          </p>
+        </Reveal>
+      </>
     );
   }
 
   const listable = events.filter((e) => isListableEvent(e, Date.now()));
 
   if (listable.length === 0) {
-    return (
-      <Reveal>
-        <p className="muted" style={{ fontSize: "0.9rem" }}>
-          No live community events right now — create the first one with the
-          button above!
-        </p>
-      </Reveal>
-    );
+    // Nothing live — hide the whole Community Events block, heading included,
+    // so the page doesn't advertise an empty section.
+    return null;
   }
 
   const total = (e: EventMarket) => e.totalYes + e.totalNo;
@@ -87,7 +85,9 @@ export function EventsSection() {
   };
 
   return (
-    <div className="grid-2" aria-label="Event market list">
+    <>
+      <SectionHeading />
+      <div className="grid-2" aria-label="Event market list">
       {listable.map((event, i) => {
         const pct = yesPct(event);
         const ended = event.status !== "Open";
@@ -164,5 +164,26 @@ export function EventsSection() {
         );
       })}
     </div>
+    </>
+  );
+}
+
+/** Shared heading so the section is rendered only when events exist. */
+function SectionHeading() {
+  return (
+    <Reveal>
+      <div>
+        <h2 className="h2" style={{ marginBottom: "0.15rem" }}>
+          Community Events
+        </h2>
+        <p
+          className="muted"
+          style={{ margin: 0, fontSize: "0.9rem", marginBottom: "1.25rem" }}
+        >
+          Creator-resolved YES/NO markets. Separate from oracle-settled
+          hedging markets above.
+        </p>
+      </div>
+    </Reveal>
   );
 }

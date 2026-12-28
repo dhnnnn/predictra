@@ -132,17 +132,6 @@ export function MarketsClient({
         ))}
       </section>
 
-      <Reveal>
-        <div>
-          <h2 className="h2" style={{ marginBottom: "0.15rem" }}>
-            Community Events
-          </h2>
-          <p className="muted" style={{ margin: 0, fontSize: "0.9rem", marginBottom: "1.25rem" }}>
-            Creator-resolved YES/NO markets. Separate from oracle-settled
-            hedging markets above.
-          </p>
-        </div>
-      </Reveal>
       <EventsSection />
 
       <CreateMarketModal
