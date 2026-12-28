@@ -1249,6 +1249,124 @@ a {
   }
 }
 
+/* ---- Market ticker (running text under hero) ---- */
+.ticker {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 2.5rem calc(-1 * ((100vw - min(100vw, 1120px)) / 2 + 1.25rem)) 0;
+  width: calc(min(100vw, 1120px) + 2 * ((100vw - min(100vw, 1120px)) / 2 + 1.25rem));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.tk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  padding: 0.55rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  z-index: 1;
+}
+
+.tk-badge .dot {
+  width: 7px;
+  height: 7px;
+}
+
+.tk-viewport {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 3%,
+    black 97%,
+    transparent
+  );
+}
+
+.tk-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 60s linear infinite;
+}
+
+.ticker:hover .tk-track {
+  animation-play-state: paused;
+}
+
+.tk-group {
+  display: flex;
+  align-items: center;
+  padding-right: 2rem;
+}
+
+@keyframes ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.tk-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.tk-sym {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tk-price {
+  color: var(--ink-2);
+}
+
+.tk-delta {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.tk-ok {
+  color: var(--good);
+}
+
+.tk-bad {
+  color: var(--bad);
+}
+
+.tk-pool {
+  color: var(--muted);
+}
+
+.tk-sep {
+  margin-left: 1rem;
+  color: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-track {
+    animation: none;
+  }
+}
+
 /* ---- Hero (Renew hero3) ---- */
 .hero3 {
   padding: 4.5rem 0 0;
