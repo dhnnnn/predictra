@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Schibsted_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { TickerBar } from "@/components/TickerBar";
 import { WalletProvider } from "@/components/WalletProvider";
 import "./globals.css";
 
@@ -41,6 +42,7 @@ export default function RootLayout({
     >
       <body>
         <WalletProvider>
+          <TickerBar />
           <Navbar />
           <main className="shell page">{children}</main>
           <Footer />
