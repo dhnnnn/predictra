@@ -13,7 +13,7 @@
  * including fresh creator events that have not received a deposit yet —
  * is listed.
  */
-export const HIDDEN_EVENT_IDS = new Set([1, 2]);
+export const HIDDEN_EVENT_IDS = new Set([1]);
 
 export interface EventLike {
   id: number;
