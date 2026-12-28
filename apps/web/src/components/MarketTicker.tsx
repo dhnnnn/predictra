@@ -112,10 +112,12 @@ export function MarketTicker({ initialAssets, initialMarkets }: TickerProps) {
         <span className="tk-sym">{m.title.replace(" by market end?", "")}</span>
         <span className="tk-price">
           {m.pool > 0
-            ? `${m.yes}/${m.pool} YES`
+            ? `${m.yes.toLocaleString("en-US", { maximumFractionDigits: 1 })} / ${m.pool.toLocaleString("en-US", { maximumFractionDigits: 1 })} USDC YES`
             : "awaiting traders"}
         </span>
-        <span className="tk-delta tk-pool">{m.pool} USDC</span>
+        <span className="tk-delta tk-pool">
+          {m.pool.toLocaleString("en-US", { maximumFractionDigits: 1 })} USDC
+        </span>
         <span className="tk-sep" aria-hidden="true">
           ·
         </span>
