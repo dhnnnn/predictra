@@ -100,8 +100,8 @@ interface HistoryPoint {
   no: number;
 }
 
-const HISTORY_BUCKET_MS = 60 * 1000;
-const HISTORY_MAX_POINTS = 2880; // 2 days at a 1-minute bucket
+const HISTORY_BUCKET_MS = 10 * 60 * 1000;
+const HISTORY_MAX_POINTS = 720; // 5 days at a 10-minute bucket
 
 function pct(yes: number, no: number): HistoryPoint["yes"] {
   const total = yes + no;
@@ -136,26 +136,62 @@ async function appendHistory(
   await env.STATE.put(key, JSON.stringify(existing));
 }
 
-/** Persist snapshots + probability history — shared by cron and HTTP paths. */
+/** Persist snapshots + probability history — shared by cron and HTTP paths.
+ * KV free tier allows ~1,000 writes/day, so we only write when something
+ * actually changed (a 1-minute cron blindly writing 16 keys would burn the
+ * daily quota in under an hour). */
 async function persist(env: WorkersEnv, snapshot: Snapshot): Promise<void> {
   if (!env.STATE || snapshot.updatedAt === 0) return;
-  await env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets));
-  await env.STATE.put("events:snapshot", JSON.stringify(snapshot.events));
-  await env.STATE.put(
-    "markets:meta",
-    JSON.stringify({
-      updatedAt: snapshot.updatedAt,
-      latestLedger: snapshot.latestLedger,
-    })
-  );
-  await Promise.all([
-    ...snapshot.markets.map((m) =>
-      appendHistory(env, "market", m.id, m.totalYes, m.totalNo, snapshot.updatedAt)
-    ),
-    ...snapshot.events.map((e) =>
-      appendHistory(env, "event", e.id, e.totalYes, e.totalNo, snapshot.updatedAt)
-    ),
-  ]);
+  const prevMeta =
+    (await env.STATE.get("markets:meta", "json")) as
+      | { updatedAt: number; latestLedger: number }
+      | null;
+  const prevMarkets = (await env.STATE.get("markets:snapshot", "json")) as
+    | Array<{ id: number; totalYes: number; totalNo: number; status: string }>
+    | null;
+  const prevEvents = (await env.STATE.get("events:snapshot", "json")) as
+    | Array<{ id: number; totalYes: number; totalNo: number; status: string }>
+    | null;
+
+  const sig = (rows: Array<{ id: number; totalYes: number; totalNo: number; status: string }> | null) =>
+    (rows ?? [])
+      .map((m) => `${m.id}:${m.totalYes}:${m.totalNo}:${m.status}`)
+      .sort()
+      .join("|");
+
+  const marketsChanged = sig(prevMarkets) !== sig(snapshot.markets);
+  const eventsChanged = sig(prevEvents) !== sig(snapshot.events);
+
+  const writes: Promise<void>[] = [];
+  // Heartbeat: refresh meta at least every 30 minutes even when nothing
+  // changed on-chain, so /status can show the indexer is alive (~48
+  // writes/day, well within the KV free tier).
+  const heartbeat =
+    !prevMeta || snapshot.updatedAt - prevMeta.updatedAt > 30 * 60 * 1000;
+  if (marketsChanged || eventsChanged || heartbeat) {
+    if (marketsChanged)
+      writes.push(env.STATE.put("markets:snapshot", JSON.stringify(snapshot.markets)));
+    if (eventsChanged)
+      writes.push(env.STATE.put("events:snapshot", JSON.stringify(snapshot.events)));
+    writes.push(
+      env.STATE.put(
+        "markets:meta",
+        JSON.stringify({
+          updatedAt: snapshot.updatedAt,
+          latestLedger: snapshot.latestLedger,
+        })
+      )
+    );
+  }
+  if (marketsChanged) {
+    for (const m of snapshot.markets)
+      writes.push(appendHistory(env, "market", m.id, m.totalYes, m.totalNo, snapshot.updatedAt));
+  }
+  if (eventsChanged) {
+    for (const e of snapshot.events)
+      writes.push(appendHistory(env, "event", e.id, e.totalYes, e.totalNo, snapshot.updatedAt));
+  }
+  await Promise.all(writes);
 }
 
 /** One poll pass: read all markets on-chain, return a snapshot object. */
