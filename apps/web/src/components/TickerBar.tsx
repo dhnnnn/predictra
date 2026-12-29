@@ -46,10 +46,12 @@ export async function TickerBar() {
             m.endTime * 1000 > now
         )
         .map((m) => ({
+          id: m.id,
           title: m.title,
           pool: m.probability.totalPool,
           yes: m.totalYes,
           status: m.status,
+          endTime: m.endTime,
         }))}
     />
   );

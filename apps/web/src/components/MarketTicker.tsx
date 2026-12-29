@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { HIDDEN_MARKET_IDS } from "@/lib/protocol-stats";
+
 /**
  * Live market ticker (running text) under the hero banner.
  *
@@ -18,10 +20,12 @@ interface AssetRow {
 }
 
 interface MarketRow {
+  id: number;
   title: string;
   pool: number;
   yes: number;
   status: string;
+  endTime: number;
 }
 
 interface TickerProps {
@@ -73,13 +77,29 @@ export function MarketTicker({ initialAssets, initialMarkets }: TickerProps) {
         .then((r) => (r.ok ? r.json() : []))
         .then((rows: Array<Record<string, unknown>>) => {
           if (cancelled || !Array.isArray(rows)) return;
+          // Same catalogue rules as TickerBar (SSR): open, unexpired,
+          // non-smoke markets only — so the client refresh can't re-add
+          // settled/expired markets the headline stats exclude.
+          const now = Date.now();
           setMarkets(
-            rows.map((m) => ({
-              title: String(m.title ?? ""),
-              pool: Number(m.totalYes ?? 0) + Number(m.totalNo ?? 0),
-              yes: Number(m.totalYes ?? 0),
-              status: String(m.status ?? ""),
-            }))
+            rows
+              .filter((m) => {
+                const id = Number(m.id);
+                const endTime = Number(m.endTime ?? 0);
+                return (
+                  !HIDDEN_MARKET_IDS.has(id) &&
+                  String(m.status ?? "") === "Open" &&
+                  endTime * 1000 > now
+                );
+              })
+              .map((m) => ({
+                id: Number(m.id),
+                title: String(m.title ?? ""),
+                pool: Number(m.totalYes ?? 0) + Number(m.totalNo ?? 0),
+                yes: Number(m.totalYes ?? 0),
+                status: String(m.status ?? ""),
+                endTime: Number(m.endTime ?? 0),
+              }))
           );
         })
         .catch(() => {});
