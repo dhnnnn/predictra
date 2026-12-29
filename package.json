@@ -17,6 +17,7 @@
     "contracts:test": "cargo test --manifest-path packages/contracts/Cargo.toml"
   },
   "devDependencies": {
+    "stellar-sdk": "^13.3.0",
     "turbo": "^2.5.0",
     "typescript": "^5.8.0"
   },

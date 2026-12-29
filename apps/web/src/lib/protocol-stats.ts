@@ -20,8 +20,20 @@ export interface EventLike {
   endTime: number;
   totalYes: number;
   totalNo: number;
-  /** Optional settlement status — closed markets stay listed but readonly. */
+  /** Optional settlement status — resolved/refunded events are not "live". */
   status?: string;
+}
+
+/**
+ * Events counted as live in headline stats. Deliberately stricter than
+ * {@link isListableEvent}: resolved/refunded community events stay visible
+ * in the catalogue as readonly records, but they are no longer open pools
+ * and must not inflate the "live markets" and "pooled" figures.
+ */
+export function isLiveEvent(event: EventLike, now: number): boolean {
+  if (HIDDEN_EVENT_IDS.has(event.id)) return false;
+  if (event.status && event.status !== "Open") return false;
+  return event.endTime * 1000 > now;
 }
 
 export interface ProtocolStats {
@@ -43,14 +55,17 @@ export function computeProtocolStats(
   events: EventLike[],
   now = Date.now()
 ): ProtocolStats {
-  const listable = events.filter((e) => isListableEvent(e, now));
+  // Stats count only genuinely live pools: open markets plus open events.
+  // Closed (resolved/refunded) events remain listed below as readonly
+  // records but are excluded from the headline figures.
+  const liveEvents = events.filter((e) => isLiveEvent(e, now));
   const tvl =
     markets.reduce((acc, m) => acc + m.totalYes + m.totalNo, 0) +
-    listable.reduce((acc, e) => acc + e.totalYes + e.totalNo, 0);
+    liveEvents.reduce((acc, e) => acc + e.totalYes + e.totalNo, 0);
   return {
-    activeMarkets: markets.length + listable.length,
+    activeMarkets: markets.length + liveEvents.length,
     hedgingCount: markets.length,
-    eventCount: listable.length,
+    eventCount: liveEvents.length,
     tvl,
   };
 }
