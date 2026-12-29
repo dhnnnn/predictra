@@ -214,6 +214,8 @@ export interface EventMarketWithProbability {
   totalNo: number;
   status: string;
   outcome: boolean | null;
+  /** Resolution criteria / evidence URL stored off-chain by the creator. */
+  evidenceUrl?: string | null;
   probability: {
     yes: number;
     no: number;

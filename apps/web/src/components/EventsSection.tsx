@@ -112,6 +112,7 @@ export function EventsSection() {
                   gap: "0.5rem",
                 }}
               >
+                <span className="pill pill-slate">Community</span>
                 <span className={`pill ${event.status === "Open" ? "pill-good" : ""}`}>
                   {ended
                     ? event.outcome === null

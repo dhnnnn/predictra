@@ -271,6 +271,14 @@ export function CreateMarketModal({
                   maxLength={12}
                   disabled={busy}
                 />
+                <span
+                  className="muted"
+                  style={{ fontSize: "0.75rem", color: "var(--warn, #b45309)" }}
+                >
+                  ⚠ No oracle feed exists for custom assets yet — the market
+                  will settle on a static price until the feed is wired up.
+                  Prefer a preset asset for a live oracle settlement.
+                </span>
               </label>
             ) : null}
             <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
