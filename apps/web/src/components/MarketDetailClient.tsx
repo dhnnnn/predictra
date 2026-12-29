@@ -388,6 +388,25 @@ export function MarketDetailClient({ initialMarket, initialOracle }: Props) {
           <p className="muted mono" style={{ margin: 0, fontSize: "0.85rem" }}>
             Asset: {market.assetSymbol} · Strike: ${fmtNum(market.strikePrice)} · Pool: {fmtNum(totalPool)} USDC
           </p>
+          <p
+            className="muted"
+            style={{ margin: "0.5rem 0 0", fontSize: "0.82rem", maxWidth: "60ch" }}
+          >
+            Ends{" "}
+            {new Date(market.endTime * 1000).toLocaleString("en-US", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: "UTC",
+            })}{" "}
+            UTC. At expiry the contract reads the three oracle feeds and
+            settles on the <strong>median</strong>. If the feeds diverge by
+            more than 500 bps, the circuit breaker pauses resolution and
+            stakes become refundable.
+          </p>
         </div>
       </Reveal>
 

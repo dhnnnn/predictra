@@ -50,6 +50,7 @@ export function CreateMarketModal({
   const [customAsset, setCustomAsset] = useState("");
   const [strikePrice, setStrikePrice] = useState("");
   const [question, setQuestion] = useState("");
+  const [criteria, setCriteria] = useState("");
   const [durationHours, setDurationHours] = useState<number>(72);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,6 +81,13 @@ export function CreateMarketModal({
           setBusy(false);
           return;
         }
+        if (criteria.trim().length < 10) {
+          setNotice(
+            "❌ Add resolution criteria (at least 10 characters) — how will you decide YES vs NO, and what sources count?"
+          );
+          setBusy(false);
+          return;
+        }
         setNotice("Building create_event_market transaction…");
         const result = await createEventMarketOnChain({
           sourceAddress: walletAddress,
@@ -87,6 +95,23 @@ export function CreateMarketModal({
           endTime,
         });
         if (result.status === "SUCCESS") {
+          // Persist the resolution criteria off-chain (best effort — the
+          // on-chain creation is already confirmed at this point). The new
+          // event's id is the current count + 1 (ids are sequential).
+          try {
+            const evRes = await fetch("/api/events", { cache: "no-store" });
+            const evs = evRes.ok ? await evRes.json() : [];
+            const newId = Array.isArray(evs)
+              ? Math.max(0, ...evs.map((e: { id: number }) => e.id)) + 1
+              : 1;
+            await fetch(`/api/events/${newId}/resolve-note`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ evidenceUrl: criteria.trim() }),
+            });
+          } catch {
+            // non-fatal: criteria is supplementary metadata
+          }
           setNotice("✅ Community event created on-chain! Refreshing…");
           setTimeout(() => {
             onClose();
@@ -285,6 +310,23 @@ export function CreateMarketModal({
                 disabled={busy}
               />
             </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+              <span style={{ fontSize: "0.85rem" }}>
+                Resolution criteria (required)
+              </span>
+              <textarea
+                style={{ ...inputStyle, minHeight: "60px", resize: "vertical" }}
+                value={criteria}
+                onChange={(e) => setCriteria(e.target.value)}
+                placeholder="e.g. Resolves YES only if an official government announcement confirms it — source: official website or major news agency."
+                maxLength={500}
+                disabled={busy}
+              />
+              <span className="muted" style={{ fontSize: "0.75rem" }}>
+                Write the exact rule you will settle by and where the evidence
+                will come from. You attach the evidence link when resolving.
+              </span>
+            </label>
           </>
         )}
 
@@ -317,7 +359,7 @@ export function CreateMarketModal({
           type="button"
           className="btn btn-primary"
           onClick={() => void handleSubmit()}
-          disabled={busy || (mode === "price" ? !strikePrice : question.trim().length < 5)}
+          disabled={busy || (mode === "price" ? !strikePrice : question.trim().length < 5 || criteria.trim().length < 10)}
         >
           {busy
             ? "Signing…"

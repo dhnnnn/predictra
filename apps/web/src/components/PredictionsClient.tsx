@@ -160,9 +160,17 @@ export function PredictionsClient() {
 
   const pricePositions = data?.positions ?? [];
   const eventPositions = data?.eventPositions ?? [];
+  // Only genuinely open positions count toward "Total Stake" — stakes in
+  // resolved/refunded markets are settled funds, not open exposure.
+  const openPrice = pricePositions.filter(
+    (p) => !p.market || p.market.status === "Open"
+  );
+  const openEvents = eventPositions.filter(
+    (p) => !p.event || p.event.status === "Open"
+  );
   const totalStake =
-    pricePositions.reduce((a, p) => a + p.yesAmount + p.noAmount, 0) +
-    eventPositions.reduce((a, p) => a + p.yesAmount + p.noAmount, 0);
+    openPrice.reduce((a, p) => a + p.yesAmount + p.noAmount, 0) +
+    openEvents.reduce((a, p) => a + p.yesAmount + p.noAmount, 0);
   const hasAny =
     pricePositions.length > 0 ||
     eventPositions.length > 0 ||
@@ -236,7 +244,7 @@ export function PredictionsClient() {
               <div className="card">
                 <div className="kpi-label">Event Positions</div>
                 <div className="kpi-value">{eventPositions.length}</div>
-                <div className="kpi-sub">Creator-resolved questions</div>
+                <div className="kpi-sub">Community YES/NO questions</div>
               </div>
               <div className="card">
                 <div className="kpi-label">Markets Created</div>
@@ -246,7 +254,7 @@ export function PredictionsClient() {
               <div className="card">
                 <div className="kpi-label">Total Stake</div>
                 <div className="kpi-value">{fmtNum(totalStake)} USDC</div>
-                <div className="kpi-sub">Across all open markets</div>
+                <div className="kpi-sub">Across open markets only</div>
               </div>
             </section>
           </Reveal>
