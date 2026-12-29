@@ -154,6 +154,20 @@ export function EventDetailClient({ initialEvent }: Props) {
     return d > 0 ? `${d}d ${h}h left` : `${h}h left`;
   }, [event.endTime, now]);
 
+  const endsLabel = useMemo(
+    () =>
+      new Date(event.endTime * 1000).toLocaleString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }),
+    [event.endTime]
+  );
+
   const handleBuy = async () => {
     if (parsedAmount <= 0 || event.status !== "Open" || busy) return;
     if (!address) {
@@ -455,7 +469,7 @@ export function EventDetailClient({ initialEvent }: Props) {
             </span>
           </div>
           <span className="muted mono" style={{ fontSize: "0.85rem" }}>
-            {open ? timeLeft : ""}
+            {open ? `${timeLeft} · ends ${endsLabel} UTC` : `ended ${endsLabel} UTC`}
           </span>
         </div>
         <h1 className="h1" style={{ margin: "0.75rem 0 0.5rem", fontSize: "clamp(1.6rem, 4vw, 2.4rem)" }}>

@@ -65,11 +65,11 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "08",
-    action: "buy_position",
-    detail: "Gold $4,250 topped up two-sided: 20 YES and 40 NO more — pool now 80 USDC",
-    status: "Confirmed",
+    action: "resolve_event",
+    detail: "Creator settles the first smoke event early with a winner — evidence recorded off-chain",
+    status: "Resolved",
     pillClass: "pill-good",
-    hash: "eaa632bceb9e06082779a54d76c3253bb34199433ffa385899aaee4780acfbda",
+    hash: "cb9d5f07d7a635cdca4db08fffe94b28c78d7d1b310041c7d72f52da14497283",
   },
   {
     step: "09",
@@ -81,6 +81,14 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "10",
+    action: "buy_position",
+    detail: "Gold $4,250 topped up two-sided: 20 YES and 40 NO more — pool now 80 USDC",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "eaa632bceb9e06082779a54d76c3253bb34199433ffa385899aaee4780acfbda",
+  },
+  {
+    step: "11",
     action: "buy_event_position",
     detail: "25 Testnet USDC → YES, then 25 → NO on the open community event · two-sided pool",
     status: "Confirmed",
@@ -88,7 +96,7 @@ const LIFECYCLE_EVENTS = [
     hash: "f2f56e44c5e7eea889d9de8eb7ab4722176a55a14381907bf7b2d385c7d18581",
   },
   {
-    step: "11",
+    step: "12",
     action: "create_event_market",
     detail: "Smoke event opened to demo the creator cancel flow",
     status: "Confirmed",
@@ -96,7 +104,7 @@ const LIFECYCLE_EVENTS = [
     hash: "8600ba8e280a4eb596cdddd8d03b64ca9f5596db4dcbf156e6c5ff320c6dc0ef",
   },
   {
-    step: "12",
+    step: "13",
     action: "buy_event_position",
     detail: "20 Testnet USDC → YES on the smoke event",
     status: "Confirmed",
@@ -104,7 +112,7 @@ const LIFECYCLE_EVENTS = [
     hash: "f19d89ff8f2509e16e57e5e6c2798a2bab59c9f31bb8875e05e3999b30696b34",
   },
   {
-    step: "13",
+    step: "14",
     action: "cancel_event",
     detail: "Creator cancels the open event before resolution — pools fully unwound",
     status: "Cancelled",
@@ -112,7 +120,7 @@ const LIFECYCLE_EVENTS = [
     hash: "064bd747ec5d8c9a5b579260996f393f7bc6397927ccf335ba637f566ced6907",
   },
   {
-    step: "14",
+    step: "15",
     action: "claim_event_refund",
     detail: "100% stake refund enforced on-chain — 20 USDC returned to the participant",
     status: "Settled",
@@ -120,7 +128,7 @@ const LIFECYCLE_EVENTS = [
     hash: "f3d120f2f91ece5a6b449f977309b2c794e86e87f9e56e0b7fbc31c461becc71",
   },
   {
-    step: "15",
+    step: "16",
     action: "create_market",
     detail: "Short smoke market opened to demo median settlement end-to-end",
     status: "Confirmed",
@@ -128,7 +136,7 @@ const LIFECYCLE_EVENTS = [
     hash: "8331c4a26468c640ae7dd7f95f38ca75332f14621389bbfffb516ccfcc1a6be0",
   },
   {
-    step: "16",
+    step: "17",
     action: "buy_position",
     detail: "20 USDC → YES and 20 → NO on the smoke market · two-sided pool",
     status: "Confirmed",
@@ -136,7 +144,7 @@ const LIFECYCLE_EVENTS = [
     hash: "7bf4e05c036ff86e8d1e1724ccf4a3c4cd0d7c0ecc8c1b0dcbaf702cec5eba63",
   },
   {
-    step: "17",
+    step: "18",
     action: "resolve",
     detail: "Three oracle feeds agreed at $0.165: median settles the market — spread within 500 bps, breaker stays calm",
     status: "Resolved",
@@ -144,20 +152,12 @@ const LIFECYCLE_EVENTS = [
     hash: "aec67dae36b49b8f306d9ba19daf31336a230448ac699a1aa6ba4dad729902a4",
   },
   {
-    step: "18",
+    step: "19",
     action: "claim",
     detail: "Winner claims the full 40 USDC pool — proportional parimutuel payout enforced on-chain",
     status: "Settled",
     pillClass: "pill-good",
     hash: "378f5e2c13e422041559834d71418abbb4d809536129eb6f4dba53bce380e312",
-  },
-  {
-    step: "19",
-    action: "resolve_event",
-    detail: "Creator settles the first smoke event early with a winner — evidence recorded off-chain",
-    status: "Resolved",
-    pillClass: "pill-good",
-    hash: "cb9d5f07d7a635cdca4db08fffe94b28c78d7d1b310041c7d72f52da14497283",
   },
 ];
 
