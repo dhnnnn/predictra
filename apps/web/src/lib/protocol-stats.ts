@@ -15,6 +15,21 @@
  */
 export const HIDDEN_EVENT_IDS = new Set([1]);
 
+/**
+ * Markets hidden from the headline catalogue/stats: internal smoke-test
+ * markets used to demo median settlement and claims end-to-end on-chain
+ * (their transactions are on the Proof page). Still reachable by direct link.
+ */
+export const HIDDEN_MARKET_IDS = new Set([11, 12]);
+
+export interface MarketLike {
+  id: number;
+  endTime: number;
+  totalYes: number;
+  totalNo: number;
+  status?: string;
+}
+
 export interface EventLike {
   id: number;
   endTime: number;
@@ -51,20 +66,27 @@ export function isListableEvent(event: EventLike, now: number): boolean {
 }
 
 export function computeProtocolStats(
-  markets: Array<{ totalYes: number; totalNo: number }>,
+  markets: MarketLike[],
   events: EventLike[],
   now = Date.now()
 ): ProtocolStats {
-  // Stats count only genuinely live pools: open markets plus open events.
-  // Closed (resolved/refunded) events remain listed below as readonly
-  // records but are excluded from the headline figures.
+  // Stats count only genuinely live pools: open, unexpired markets plus
+  // open events. Closed (resolved/refunded) markets and events, expired
+  // but unsettled markets, and internal smoke markets remain reachable by
+  // direct link but are excluded from the headline figures.
+  const liveMarkets = markets.filter(
+    (m) =>
+      !HIDDEN_MARKET_IDS.has(m.id) &&
+      (!m.status || m.status === "Open") &&
+      m.endTime * 1000 > now
+  );
   const liveEvents = events.filter((e) => isLiveEvent(e, now));
   const tvl =
-    markets.reduce((acc, m) => acc + m.totalYes + m.totalNo, 0) +
+    liveMarkets.reduce((acc, m) => acc + m.totalYes + m.totalNo, 0) +
     liveEvents.reduce((acc, e) => acc + e.totalYes + e.totalNo, 0);
   return {
-    activeMarkets: markets.length + liveEvents.length,
-    hedgingCount: markets.length,
+    activeMarkets: liveMarkets.length + liveEvents.length,
+    hedgingCount: liveMarkets.length,
     eventCount: liveEvents.length,
     tvl,
   };

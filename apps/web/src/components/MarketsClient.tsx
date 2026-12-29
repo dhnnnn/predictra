@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { MarketCategory } from "@predictra/shared";
 import type { MarketWithProbability } from "@/lib/api";
-import type { ProtocolStats } from "@/lib/protocol-stats";
+import { HIDDEN_MARKET_IDS, type ProtocolStats } from "@/lib/protocol-stats";
 import { MarketCard } from "@/components/MarketCard";
 import { Reveal } from "@/components/Reveal";
 import { CreateMarketModal } from "@/components/CreateMarketModal";
@@ -30,8 +30,15 @@ export function MarketsClient({
   const { address, connect, connecting } = useWallet();
 
   const filtered = useMemo(() => {
-    if (category === "All") return markets;
-    return markets.filter((m) => m.category === category);
+    const now = Date.now();
+    const catalogue = markets.filter(
+      (m) =>
+        !HIDDEN_MARKET_IDS.has(m.id) &&
+        m.status === "Open" &&
+        m.endTime * 1000 > now
+    );
+    if (category === "All") return catalogue;
+    return catalogue.filter((m) => m.category === category);
   }, [markets, category]);
 
   const disputedCount = useMemo(
