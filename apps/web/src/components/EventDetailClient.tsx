@@ -469,7 +469,9 @@ export function EventDetailClient({ initialEvent }: Props) {
             </span>
           </div>
           <span className="muted mono" style={{ fontSize: "0.85rem" }}>
-            {open ? `${timeLeft} · ends ${endsLabel} UTC` : `ended ${endsLabel} UTC`}
+            {open
+              ? `${timeLeft ? `${timeLeft} · ` : ""}ends ${endsLabel} UTC`
+              : `ended ${endsLabel} UTC`}
           </span>
         </div>
         <h1 className="h1" style={{ margin: "0.75rem 0 0.5rem", fontSize: "clamp(1.6rem, 4vw, 2.4rem)" }}>
