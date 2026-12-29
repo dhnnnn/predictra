@@ -462,10 +462,39 @@ export function EventDetailClient({ initialEvent }: Props) {
           {event.question}
         </h1>
         <p className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>
-          Community event market — resolved by its creator after the end time
-          with a public evidence link. Winner pool pays proportional payouts in
-          Predictra USDC.
+          Community event market — settled by its creator with a public
+          evidence link. Winner pool pays proportional payouts in Predictra
+          USDC.
         </p>
+        {event.evidenceUrl && (
+          <div
+            className="card-soft"
+            style={{
+              marginTop: "0.75rem",
+              fontSize: "0.85rem",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.3rem",
+            }}
+          >
+            <span className="muted" style={{ fontSize: "0.78rem" }}>
+              Resolution criteria / evidence:
+            </span>
+            {/^https?:\/\//.test(event.evidenceUrl) ? (
+              <a
+                href={event.evidenceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mono"
+                style={{ wordBreak: "break-all" }}
+              >
+                {event.evidenceUrl} ↗
+              </a>
+            ) : (
+              <span style={{ wordBreak: "break-word" }}>{event.evidenceUrl}</span>
+            )}
+          </div>
+        )}
       </Reveal>
 
       <div className="grid-2" style={{ marginTop: "2rem", alignItems: "start" }}>
