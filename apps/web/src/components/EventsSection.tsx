@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
 import { eventSlug } from "@/lib/slug";
 import { fmtNum } from "@/lib/format";
-import { isListableEvent } from "@/lib/protocol-stats";
+import { isLiveEvent } from "@/lib/protocol-stats";
 
 interface EventMarket {
   id: number;
@@ -64,7 +64,7 @@ export function EventsSection() {
     );
   }
 
-  const listable = events.filter((e) => isListableEvent(e, Date.now()));
+  const listable = events.filter((e) => isLiveEvent(e, Date.now()));
 
   if (listable.length === 0) {
     // Nothing live — hide the whole Community Events block, heading included,

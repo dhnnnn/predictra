@@ -18,7 +18,7 @@ const LIFECYCLE_EVENTS = [
   {
     step: "02",
     action: "create_market",
-    detail: "XLM · strike $0.18 · hedging market #1 opened",
+    detail: "Hedging markets #1–#10 opened on-chain: XLM $0.18, EUR/USD 1.17 (this hash) and 1.15, XAU/USD $4,250 & $4,100, BTC $98,500 & $102,000, ETH $3,300 & $3,500, SOL $160",
     status: "Confirmed",
     pillClass: "pill-good",
     hash: "75646524d78f0493dbb27e8645afc84e5966873fdbc6cfc10d279c46bb7d6939",
@@ -57,46 +57,22 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "07",
-    action: "create_event_market",
-    detail: "Community event opened: \"Test cancel feature\"",
+    action: "buy_position",
+    detail: "Two-sided seeding completed across all 10 hedging markets — 7 more markets each bought 20 YES + 20 NO (market #4 BTC $98,500 shown here)",
     status: "Confirmed",
     pillClass: "pill-good",
-    hash: "100ef52c5c91d3030f6144730e63788fa7c80f4c1d0682f9d27a381ff99b8822",
+    hash: "5ae786d0a30456116f55000a2818b22ddcd00be2fd791519aae48caa91b47dac",
   },
   {
     step: "08",
-    action: "buy_event_position",
-    detail: "1.00 Testnet USDC → YES on community event",
+    action: "buy_position",
+    detail: "Gold $4,250 topped up two-sided: 20 YES and 40 NO more — pool now 80 USDC",
     status: "Confirmed",
     pillClass: "pill-good",
-    hash: "d314fe64d3ce0a7b0046054aba7ffa70e1f96dd38b5d1c2095c6956c9826582c",
+    hash: "eaa632bceb9e06082779a54d76c3253bb34199433ffa385899aaee4780acfbda",
   },
   {
     step: "09",
-    action: "cancel_event",
-    detail: "Creator cancels the open event — settlement halted",
-    status: "Cancelled",
-    pillClass: "pill-warn",
-    hash: "b48eb3de8e227a588a58542b7eccd01c547c0e5486d24c1a1d36af5d30d1840e",
-  },
-  {
-    step: "10",
-    action: "claim_event_refund",
-    detail: "100% stake refund enforced on-chain (event #1)",
-    status: "Settled",
-    pillClass: "pill-good",
-    hash: "de4b3149be4cb8192c6987c831341667b18522904372ebf9389cb20c70182f92",
-  },
-  {
-    step: "11",
-    action: "resolve_event",
-    detail: "Creator settles event early with evidence — NO wins (event #2)",
-    status: "Resolved",
-    pillClass: "pill-good",
-    hash: "cb9d5f07d7a635cdca4db08fffe94b28c78d7d1b310041c7d72f52da14497283",
-  },
-  {
-    step: "12",
     action: "create_event_market",
     detail: "Community event opened by its creator: \"XLM closes above $0.30 in January\"",
     status: "Confirmed",
@@ -104,12 +80,84 @@ const LIFECYCLE_EVENTS = [
     hash: "1d997e6482859104004201e36da0e79457e37e9de2ab57825c8426cea06214f3",
   },
   {
-    step: "13",
+    step: "10",
     action: "buy_event_position",
-    detail: "25 Testnet USDC → YES on the open community event",
+    detail: "25 Testnet USDC → YES, then 25 → NO on the open community event · two-sided pool",
     status: "Confirmed",
     pillClass: "pill-good",
-    hash: "319d77fefc193141f37fa7b1aca5f397c62ef17bbabd5d31590b40c78decf737",
+    hash: "f2f56e44c5e7eea889d9de8eb7ab4722176a55a14381907bf7b2d385c7d18581",
+  },
+  {
+    step: "11",
+    action: "create_event_market",
+    detail: "Smoke event opened to demo the creator cancel flow",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "8600ba8e280a4eb596cdddd8d03b64ca9f5596db4dcbf156e6c5ff320c6dc0ef",
+  },
+  {
+    step: "12",
+    action: "buy_event_position",
+    detail: "20 Testnet USDC → YES on the smoke event",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "f19d89ff8f2509e16e57e5e6c2798a2bab59c9f31bb8875e05e3999b30696b34",
+  },
+  {
+    step: "13",
+    action: "cancel_event",
+    detail: "Creator cancels the open event before resolution — pools fully unwound",
+    status: "Cancelled",
+    pillClass: "pill-warn",
+    hash: "064bd747ec5d8c9a5b579260996f393f7bc6397927ccf335ba637f566ced6907",
+  },
+  {
+    step: "14",
+    action: "claim_event_refund",
+    detail: "100% stake refund enforced on-chain — 20 USDC returned to the participant",
+    status: "Settled",
+    pillClass: "pill-good",
+    hash: "f3d120f2f91ece5a6b449f977309b2c794e86e87f9e56e0b7fbc31c461becc71",
+  },
+  {
+    step: "15",
+    action: "create_market",
+    detail: "Short smoke market opened to demo median settlement end-to-end",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "8331c4a26468c640ae7dd7f95f38ca75332f14621389bbfffb516ccfcc1a6be0",
+  },
+  {
+    step: "16",
+    action: "buy_position",
+    detail: "20 USDC → YES and 20 → NO on the smoke market · two-sided pool",
+    status: "Confirmed",
+    pillClass: "pill-good",
+    hash: "7bf4e05c036ff86e8d1e1724ccf4a3c4cd0d7c0ecc8c1b0dcbaf702cec5eba63",
+  },
+  {
+    step: "17",
+    action: "resolve",
+    detail: "Three oracle feeds agreed at $0.165: median settles the market — spread within 500 bps, breaker stays calm",
+    status: "Resolved",
+    pillClass: "pill-good",
+    hash: "aec67dae36b49b8f306d9ba19daf31336a230448ac699a1aa6ba4dad729902a4",
+  },
+  {
+    step: "18",
+    action: "claim",
+    detail: "Winner claims the full 40 USDC pool — proportional parimutuel payout enforced on-chain",
+    status: "Settled",
+    pillClass: "pill-good",
+    hash: "378f5e2c13e422041559834d71418abbb4d809536129eb6f4dba53bce380e312",
+  },
+  {
+    step: "19",
+    action: "resolve_event",
+    detail: "Creator settles the first smoke event early with a winner — evidence recorded off-chain",
+    status: "Resolved",
+    pillClass: "pill-good",
+    hash: "cb9d5f07d7a635cdca4db08fffe94b28c78d7d1b310041c7d72f52da14497283",
   },
 ];
 
@@ -141,7 +189,7 @@ export default function ProofPage() {
           </div>
           <div className="card">
             <div className="kpi-label">Contract Unit Tests</div>
-            <div className="kpi-value">9 / 9</div>
+            <div className="kpi-value">10 / 10</div>
             <div className="kpi-sub">Median, breaker, claim, refund</div>
           </div>
           <div className="card">
