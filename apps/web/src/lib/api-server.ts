@@ -13,7 +13,6 @@ import {
 } from "@predictra/shared";
 import { API_URL_SERVER, API_KEY_SERVER } from "@/lib/server-proxy";
 import {
-  FALLBACK_MARKETS,
   toMarketWithProb,
   buildFallbackConsensus,
   type MarketWithProbability,
@@ -65,7 +64,11 @@ export async function fetchMarketsServer(): Promise<
   MarketWithProbability[]
 > {
   const rows = await workersFetch<Array<Record<string, unknown>>>("/markets");
-  if (!rows) return FALLBACK_MARKETS.map(toMarketWithProb);
+  if (!rows) {
+    // No fake fallback on the server: stale/invented markets would render
+    // on live pages if the API hiccups. An empty list is honest.
+    return [];
+  }
   return rows.map((m) =>
     toMarketProb(m as unknown as Market)
   );
