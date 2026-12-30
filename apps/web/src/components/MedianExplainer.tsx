@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 
 /**
- * Interactive median explainer for the Proof page.
+ * Interactive median explainer for the Proof page — the hero of the
+ * page's first screen.
  *
  * Answers the first-time-reader question "why take the middle price?"
  * before they scroll into the tx ledger. All prices are illustrative
@@ -20,7 +21,10 @@ const FEEDS = [
 
 // How far the manipulated feed (Chainlink) drifts from 102.
 // 0 = consensus case (99/100/102); +4 = 106, the breaker case.
+// Threshold math: prices 99/100/(102+d) → median 100,
+// spread_bps = 300 + 100·d → trips (>500) at d = 3, boundary at d = 2.
 const MAX_DRIFT = 4;
+const DRIFT_AT_THRESHOLD = 2;
 
 function medianOf(a: number, b: number, c: number): number {
   return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
@@ -41,108 +45,156 @@ export function MedianExplainer() {
     return { prices, median, spreadBps, tripped: spreadBps > 500 };
   }, [drift]);
 
+  const thresholdPct =
+    (DRIFT_AT_THRESHOLD / MAX_DRIFT) * 100;
+
   return (
-    <section className="card-soft">
+    <section
+      className={`card mx-panel${tripped ? " mx-panel-trip" : ""}`}
+      style={{ borderColor: tripped ? "var(--bad)" : undefined }}
+    >
       <p className="eyebrow">Why the median?</p>
-      <h3 className="h3" style={{ marginTop: "0.25rem" }}>
+      <h2 className="h2" style={{ marginBottom: "0.35rem" }}>
         A 10-second example
-      </h3>
-      <p className="muted" style={{ fontSize: "0.875rem", maxWidth: "60ch" }}>
+      </h2>
+      <p className="muted" style={{ fontSize: "0.9rem", maxWidth: "62ch" }}>
         Every hedging market settles on the{" "}
         <strong>middle of three oracle feeds</strong> — never on any single
         one. Push the third feed out of line and watch what happens.{" "}
-        <span className="mono" style={{ fontSize: "0.8rem" }}>
+        <span className="mono" style={{ fontSize: "0.78rem" }}>
           (Illustrative example, not live market data.)
         </span>
       </p>
 
+      {tripped && (
+        <div className="mx-banner" role="status">
+          ⚡ BREAKER TRIPPED — SETTLEMENT PAUSED
+        </div>
+      )}
+
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(9rem, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(8.5rem, 1fr))",
           gap: "0.6rem",
-          margin: "1.1rem 0 0.9rem",
+          margin: "1.1rem 0 0.35rem",
         }}
       >
         {FEEDS.map((f, i) => (
           <div
             key={f.name}
-            style={{
-              border: "1px solid var(--line)",
-              borderRadius: "0.6rem",
-              padding: "0.6rem 0.75rem",
-              textAlign: "center",
-            }}
+            className={`mx-feed${i === 2 && tripped ? " mx-feed-dev" : ""}`}
           >
             <div
               className="muted"
-              style={{ fontSize: "0.72rem", letterSpacing: "0.06em" }}
+              style={{ fontSize: "0.72rem", letterSpacing: "0.07em" }}
             >
               {f.name.toUpperCase()}
             </div>
-            <div className="mono" style={{ fontSize: "1.35rem", fontWeight: 600 }}>
+            <div className="mono" style={{ fontSize: "1.45rem", fontWeight: 600 }}>
               {prices[i]}
             </div>
             {i === 2 && drift > 0 && (
-              <div style={{ fontSize: "0.7rem", color: "var(--warn)" }}>
-                +{drift} manipulated
+              <div
+                style={{
+                  fontSize: "0.72rem",
+                  fontWeight: 600,
+                  color: tripped ? "var(--bad)" : "var(--warn)",
+                }}
+              >
+                DEVIATED +{drift}
               </div>
             )}
           </div>
         ))}
-        <div
-          style={{
-            border: "1px solid var(--line)",
-            borderRadius: "0.6rem",
-            padding: "0.6rem 0.75rem",
-            textAlign: "center",
-            background: "var(--card-2, #f2f0ea)",
-          }}
-        >
+        <div className="mx-feed mx-feed-median">
           <div
-            className="muted"
-            style={{ fontSize: "0.72rem", letterSpacing: "0.06em" }}
+            style={{
+              fontSize: "0.72rem",
+              letterSpacing: "0.07em",
+              fontWeight: 700,
+              color: "var(--good)",
+            }}
           >
             MEDIAN
           </div>
-          <div className="mono" style={{ fontSize: "1.35rem", fontWeight: 600 }}>
+          <div className="mono" style={{ fontSize: "1.45rem", fontWeight: 700 }}>
             {median}
           </div>
-          <div style={{ fontSize: "0.7rem" }} className="muted">
-            settles here
+          <div
+            style={{
+              fontSize: "0.72rem",
+              fontWeight: 700,
+              color: "var(--good)",
+            }}
+          >
+            SETTLES HERE
           </div>
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.75rem",
-          flexWrap: "wrap",
-          marginBottom: "0.9rem",
-        }}
-      >
-        <label
-          htmlFor="median-drift"
-          className="muted"
-          style={{ fontSize: "0.8rem", whiteSpace: "nowrap" }}
+      <div style={{ margin: "0.9rem 0 0.4rem" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            marginBottom: "0.25rem",
+          }}
         >
-          Manipulate Chainlink feed:
-        </label>
-        <input
-          id="median-drift"
-          type="range"
-          min={0}
-          max={MAX_DRIFT}
-          step={1}
-          value={drift}
-          onChange={(e) => setDrift(Number(e.target.value))}
-          style={{ flex: 1, minWidth: "10rem", accentColor: "var(--good, #13854f)" }}
-        />
-        <span className="mono" style={{ fontSize: "0.8rem" }}>
-          {drift === 0 ? "consensus" : `+${drift}`}
-        </span>
+          <label
+            htmlFor="median-drift"
+            className="mono"
+            style={{ fontSize: "0.75rem", letterSpacing: "0.05em" }}
+          >
+            CHAINLINK FEED: {drift === 0 ? "CONSENSUS" : `DEVIATED +${drift}`}
+          </label>
+          <span className="mono muted" style={{ fontSize: "0.75rem" }}>
+            drag to manipulate →
+          </span>
+        </div>
+        <div className="mx-track-wrap">
+          <input
+            id="median-drift"
+            type="range"
+            min={0}
+            max={MAX_DRIFT}
+            step={1}
+            value={drift}
+            onChange={(e) => setDrift(Number(e.target.value))}
+            className={`mx-slider${tripped ? " mx-slider-trip" : ""}`}
+            aria-valuetext={
+              tripped
+                ? `Chainlink deviated by ${drift}, circuit breaker tripped`
+                : `Chainlink deviated by ${drift}, spread within tolerance`
+            }
+          />
+          <span
+            className="mx-tick"
+            style={{ left: `${thresholdPct}%` }}
+            aria-hidden="true"
+          />
+          <span
+            className="mono mx-tick-label"
+            style={{ left: `${thresholdPct}%` }}
+            aria-hidden="true"
+          >
+            500 bps limit
+          </span>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            marginTop: "0.3rem",
+          }}
+        >
+          <span className="mono muted" style={{ fontSize: "0.7rem" }}>
+            consensus
+          </span>
+          <span className="mono muted" style={{ fontSize: "0.7rem" }}>
+            far from consensus
+          </span>
+        </div>
       </div>
 
       <div
@@ -151,20 +203,20 @@ export function MedianExplainer() {
           gap: "0.5rem",
           flexWrap: "wrap",
           alignItems: "center",
+          marginTop: "0.9rem",
         }}
       >
         <span
-          className={`pill ${tripped ? "pill-warn" : "pill-good"}`}
+          className={`mono mx-status${tripped ? " mx-status-trip" : ""}`}
         >
-          <span className={`dot ${tripped ? "dead" : "live"}`} />
-          {tripped ? "Circuit breaker trips" : "Spread inside tolerance"}
-        </span>
-        <span className="mono muted" style={{ fontSize: "0.8rem" }}>
-          spread {spreadBps} bps vs 500 bps limit
+          {tripped
+            ? "CIRCUIT BREAKER TRIPS"
+            : "SPREAD INSIDE TOLERANCE"}{" "}
+          · spread {spreadBps} bps vs 500 bps limit
         </span>
       </div>
 
-      <p className="muted" style={{ fontSize: "0.85rem", marginTop: "0.9rem" }}>
+      <p className="muted" style={{ fontSize: "0.9rem", marginTop: "0.9rem" }}>
         {tripped ? (
           <>
             The median is still <strong>{median}</strong> — but a{" "}
