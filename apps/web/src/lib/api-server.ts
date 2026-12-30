@@ -27,6 +27,7 @@ export interface EventMarketWithProbability {
   totalNo: number;
   status: string;
   outcome: boolean | null;
+  evidenceUrl?: string | null;
   probability: {
     yes: number;
     no: number;
@@ -100,6 +101,7 @@ export async function fetchEventServer(
     totalNo,
     status: String(e.status),
     outcome: (e.outcome as boolean | null) ?? null,
+    evidenceUrl: typeof e.evidenceUrl === "string" ? e.evidenceUrl : null,
     probability: { yes, no: 100 - yes, totalPool },
   };
 }
