@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 const MARKET_ID = process.env.NEXT_PUBLIC_MARKET_CONTRACT_ID ?? "";
 const USDC_ID = process.env.NEXT_PUBLIC_USDC_CONTRACT_ID ?? "";
 const ORACLE_ID = process.env.NEXT_PUBLIC_MOCK_ORACLE_CONTRACT_ID ?? "";
@@ -20,8 +24,24 @@ const DEPLOYED = [
   },
 ];
 
+function shorten(id: string): string {
+  return id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
+}
+
 export function DeployedContracts() {
+  const [copied, setCopied] = useState<string | null>(null);
+
   if (!MARKET_ID) return null;
+
+  const copy = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopied(id);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      // clipboard unavailable (permissions / http) — ignore
+    }
+  };
 
   return (
     <section className="card">
@@ -54,7 +74,7 @@ export function DeployedContracts() {
       <div className="list">
         {DEPLOYED.map((c) => (
           <div className="list-row" key={c.name}>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div className="mono" style={{ fontWeight: 600, fontSize: "0.9rem" }}>
                 {c.name}
               </div>
@@ -62,15 +82,33 @@ export function DeployedContracts() {
                 {c.desc}
               </div>
             </div>
-            <a
-              href={`https://stellar.expert/explorer/testnet/contract/${c.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mono"
-              style={{ fontSize: "0.78rem", wordBreak: "break-all" }}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                flexShrink: 0,
+              }}
             >
-              {c.id} ↗
-            </a>
+              <a
+                href={`https://stellar.expert/explorer/testnet/contract/${c.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mono id-link"
+                style={{ fontSize: "0.82rem" }}
+                title={`View ${c.id} on Stellar Expert testnet`}
+              >
+                {shorten(c.id)} ↗
+              </a>
+              <button
+                type="button"
+                className="mono id-copy"
+                onClick={() => copy(c.id)}
+                aria-label={`Copy full ${c.name} contract ID`}
+              >
+                {copied === c.id ? "copied ✓" : "copy"}
+              </button>
+            </div>
           </div>
         ))}
       </div>

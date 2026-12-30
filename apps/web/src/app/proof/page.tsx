@@ -7,9 +7,23 @@ import { MedianExplainer } from "@/components/MedianExplainer";
 // (CBN2CPIYH24TFRSYH4NTY345J56BVXG5EWOVZFNQOWK3H5RTZYRL5KZE).
 // Every hash below was decoded from the deployer's Horizon history and
 // links to Stellar Expert testnet.
+
+// Narrative phases for the ledger — grouping only, order stays strictly
+// chronological by Horizon timestamp.
+const PHASES = [
+  { title: "Setup" },
+  { title: "Trading" },
+  { title: "Breaker & Refund" },
+  { title: "Median Settlement" },
+] as const;
+
+// The steps a judge should verify first in a 5-second scan.
+const KEY_PROOF_STEPS = new Set(["15", "18", "19"]);
+
 const LIFECYCLE_EVENTS = [
   {
     step: "01",
+    phase: "Setup",
     action: "initialize",
     detail: "Contract v6 initialized · admin, USDC token, 500 bps deviation limit, 3,600s dispute window",
     status: "Confirmed",
@@ -18,6 +32,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "02",
+    phase: "Setup",
     action: "create_market",
     detail: "Hedging markets #1–#10 opened on-chain: XLM $0.18, EUR/USD 1.17 (this hash) and 1.15, XAU/USD $4,250 & $4,100, BTC $98,500 & $102,000, ETH $3,300 & $3,500, SOL $160",
     status: "Confirmed",
@@ -26,6 +41,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "03",
+    phase: "Setup",
     action: "create_market",
     detail: "EUR/USD · strike 1.17 · FX hedging market #2",
     status: "Confirmed",
@@ -34,6 +50,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "04",
+    phase: "Setup",
     action: "create_market",
     detail: "XAU/USD · strike $4,250 · commodity hedging market #3",
     status: "Confirmed",
@@ -42,6 +59,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "05",
+    phase: "Trading",
     action: "buy_position",
     detail: "20 Testnet USDC → YES (market #1, XLM $0.18)",
     status: "Confirmed",
@@ -50,6 +68,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "06",
+    phase: "Trading",
     action: "buy_position",
     detail: "20 Testnet USDC → NO (market #1) · two-sided pool",
     status: "Confirmed",
@@ -58,6 +77,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "07",
+    phase: "Trading",
     action: "buy_position",
     detail: "Two-sided seeding completed across all 10 hedging markets — 7 more markets each bought 20 YES + 20 NO (market #4 BTC $98,500 shown here)",
     status: "Confirmed",
@@ -66,6 +86,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "08",
+    phase: "Trading",
     action: "resolve_event",
     detail: "Creator settles the first smoke event early with a winner — evidence recorded off-chain",
     status: "Resolved",
@@ -74,6 +95,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "09",
+    phase: "Trading",
     action: "create_event_market",
     detail: "Community event opened by its creator: \"XLM closes above $0.30 in January\"",
     status: "Confirmed",
@@ -82,6 +104,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "10",
+    phase: "Trading",
     action: "buy_position",
     detail: "Gold $4,250 topped up two-sided: 20 YES and 40 NO more — pool now 80 USDC",
     status: "Confirmed",
@@ -90,6 +113,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "11",
+    phase: "Trading",
     action: "buy_event_position",
     detail: "25 Testnet USDC → YES, then 25 → NO on the open community event · two-sided pool",
     status: "Confirmed",
@@ -98,6 +122,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "12",
+    phase: "Breaker & Refund",
     action: "create_event_market",
     detail: "Smoke event opened to demo the creator cancel flow",
     status: "Confirmed",
@@ -106,6 +131,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "13",
+    phase: "Breaker & Refund",
     action: "buy_event_position",
     detail: "20 Testnet USDC → YES on the smoke event",
     status: "Confirmed",
@@ -114,6 +140,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "14",
+    phase: "Breaker & Refund",
     action: "cancel_event",
     detail: "Creator cancels the open event before resolution — pools fully unwound",
     status: "Cancelled",
@@ -122,6 +149,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "15",
+    phase: "Breaker & Refund",
     action: "claim_event_refund",
     detail: "100% stake refund enforced on-chain — 20 USDC returned to the participant",
     status: "Settled",
@@ -130,6 +158,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "16",
+    phase: "Median Settlement",
     action: "create_market",
     detail: "Short smoke market opened to demo median settlement end-to-end",
     status: "Confirmed",
@@ -138,6 +167,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "17",
+    phase: "Median Settlement",
     action: "buy_position",
     detail: "20 USDC → YES and 20 → NO on the smoke market · two-sided pool",
     status: "Confirmed",
@@ -146,6 +176,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "18",
+    phase: "Median Settlement",
     action: "resolve",
     detail: "Three oracle feeds agreed at $0.165: median settles the market — spread within 500 bps, breaker stays calm",
     status: "Resolved",
@@ -154,6 +185,7 @@ const LIFECYCLE_EVENTS = [
   },
   {
     step: "19",
+    phase: "Median Settlement",
     action: "claim",
     detail: "Winner claims the full 40 USDC pool — proportional parimutuel payout enforced on-chain",
     status: "Settled",
@@ -178,15 +210,28 @@ export default function ProofPage() {
       </Reveal>
 
       <Reveal delay={60}>
+        <MedianExplainer />
+      </Reveal>
+
+      <Reveal delay={100}>
         <DeployedContracts />
       </Reveal>
 
       <Reveal delay={80}>
         <section className="grid-4">
           <div className="card">
-            <div className="kpi-label">Soroban SDK</div>
-            <div className="kpi-value">v30.0.0</div>
-            <div className="kpi-sub">Protocol 30 &ldquo;Bell&rdquo;</div>
+            <div className="kpi-label">Breaker Threshold</div>
+            <div className="kpi-value" style={{ color: "var(--good)" }}>
+              500 bps
+            </div>
+            <div className="kpi-sub">5.00% max oracle spread</div>
+          </div>
+          <div className="card">
+            <div className="kpi-label">Oracle Sources</div>
+            <div className="kpi-value" style={{ color: "var(--good)" }}>
+              3 Feeds
+            </div>
+            <div className="kpi-sub">Reflector · RedStone · Chainlink</div>
           </div>
           <div className="card">
             <div className="kpi-label">Contract Unit Tests</div>
@@ -194,23 +239,21 @@ export default function ProofPage() {
             <div className="kpi-sub">Median, breaker, claim, refund</div>
           </div>
           <div className="card">
-            <div className="kpi-label">Breaker Threshold</div>
-            <div className="kpi-value">500 bps</div>
-            <div className="kpi-sub">5.00% max oracle spread</div>
-          </div>
-          <div className="card">
-            <div className="kpi-label">Oracle Sources</div>
-            <div className="kpi-value">3 Feeds</div>
-            <div className="kpi-sub">Reflector · RedStone · Chainlink</div>
+            <div className="kpi-label" style={{ fontSize: "0.68rem" }}>
+              Soroban SDK
+            </div>
+            <div
+              className="mono muted"
+              style={{ fontSize: "1rem", fontWeight: 600 }}
+            >
+              v30.0.0
+            </div>
+            <div className="kpi-sub">Protocol 30 &ldquo;Bell&rdquo;</div>
           </div>
         </section>
       </Reveal>
 
       <Reveal delay={100}>
-        <MedianExplainer />
-      </Reveal>
-
-      <Reveal delay={120}>
         <section className="card">
           <div
             style={{
@@ -239,55 +282,110 @@ export default function ProofPage() {
           </div>
 
           <div className="list">
-            {LIFECYCLE_EVENTS.map((ev, idx) => (
-              <Reveal key={ev.step} delay={idx * 50}>
-                <div className="list-row">
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.9rem",
-                    }}
-                  >
-                    <span
-                      className="mono faint"
-                      style={{ fontSize: "0.8rem", minWidth: "24px" }}
+            {PHASES.map((phase) => (
+              <div key={phase.title}>
+                <div
+                  className="mono faint"
+                  style={{
+                    fontSize: "0.72rem",
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    padding: "1rem 0 0.35rem",
+                    fontWeight: 700,
+                  }}
+                >
+                  {phase.title}
+                </div>
+                {LIFECYCLE_EVENTS.filter((ev) => ev.phase === phase.title).map(
+                  (ev) => (
+                    <div
+                      className={`list-row${
+                        KEY_PROOF_STEPS.has(ev.step) ? " ledger-key" : ""
+                      }`}
+                      key={ev.step}
                     >
-                      {ev.step}
-                    </span>
-                    <div>
                       <div
-                        className="mono"
-                        style={{ fontWeight: 600, fontSize: "0.9rem" }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.9rem",
+                          minWidth: 0,
+                        }}
                       >
-                        {ev.action}
+                        <span
+                          className="mono faint"
+                          style={{ fontSize: "0.8rem", minWidth: "24px" }}
+                        >
+                          {ev.step}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.5rem",
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <span
+                              className="mono"
+                              style={{ fontWeight: 600, fontSize: "0.9rem" }}
+                            >
+                              {ev.action}
+                            </span>
+                            {KEY_PROOF_STEPS.has(ev.step) && (
+                              <span
+                                className="mono"
+                                style={{
+                                  fontSize: "0.62rem",
+                                  fontWeight: 700,
+                                  letterSpacing: "0.08em",
+                                  color: "var(--good)",
+                                  background: "var(--good-bg)",
+                                  border: "1px solid var(--good)",
+                                  borderRadius: "999px",
+                                  padding: "0.1rem 0.45rem",
+                                }}
+                              >
+                                KEY PROOF
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className="muted"
+                            style={{ fontSize: "0.85rem" }}
+                          >
+                            {ev.detail}
+                          </div>
+                        </div>
                       </div>
-                      <div className="muted" style={{ fontSize: "0.85rem" }}>
-                        {ev.detail}
+
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.75rem",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <span className={`pill ${ev.pillClass}`}>
+                          {ev.status}
+                        </span>
+                        <a
+                          href={`${STELLAR_CONFIG.explorerTxUrl}/${ev.hash}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mono tx-link"
+                          style={{ fontSize: "0.8rem" }}
+                          title={`View tx ${ev.hash} on Stellar Expert testnet`}
+                        >
+                          {ev.hash.slice(0, 8)}&hellip;{ev.hash.slice(-4)} ↗
+                        </a>
                       </div>
                     </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.75rem",
-                    }}
-                  >
-                    <span className={`pill ${ev.pillClass}`}>{ev.status}</span>
-                    <a
-                      href={`${STELLAR_CONFIG.explorerTxUrl}/${ev.hash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mono muted"
-                      style={{ fontSize: "0.8rem" }}
-                    >
-                      {ev.hash} ↗
-                    </a>
-                  </div>
-                </div>
-              </Reveal>
+                  )
+                )}
+              </div>
             ))}
           </div>
         </section>
