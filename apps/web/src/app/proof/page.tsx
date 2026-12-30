@@ -1,6 +1,7 @@
 import { STELLAR_CONFIG } from "@predictra/shared";
 import { Reveal } from "@/components/Reveal";
 import { DeployedContracts } from "@/components/DeployedContracts";
+import { MedianExplainer } from "@/components/MedianExplainer";
 
 // Verified on-chain lifecycle of the live v6 contract
 // (CBN2CPIYH24TFRSYH4NTY345J56BVXG5EWOVZFNQOWK3H5RTZYRL5KZE).
@@ -206,6 +207,10 @@ export default function ProofPage() {
       </Reveal>
 
       <Reveal delay={100}>
+        <MedianExplainer />
+      </Reveal>
+
+      <Reveal delay={120}>
         <section className="card">
           <div
             style={{
